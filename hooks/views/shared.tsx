@@ -66,3 +66,7 @@ export function pager(k: Kit, key: string, page: number, pages: number, go: (n: 
   if (page < pages) items.push(k.Action({ id: `${key}-next`, label: '›', onPress: () => go(page + 1) }))
   return <k.Box key={`${key}-pager`} flexDirection="row" columnGap={1} alignItems="center">{items}</k.Box>
 }
+
+// Rows drawn per page. The desktop app stops drawing a pane whose tree grows past what it takes: 60 closed pull
+// requests with their reviewers' pictures drew, 90 did not, nor one repository's 142 queries in Config.
+export const PAGE = 30
