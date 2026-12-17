@@ -106,7 +106,7 @@ export function queryRow(k: Kit, card: string, p: Problem, look: { narrow: boole
     // Medium and narrow: the detail goes under the name, where it can't be cut or push the name into a wrap.
     detail, detailPlacement: look.wide ? 'inline' : 'below', nameWidth: look.wide ? NAME_CELLS : undefined,
     // The value is what the owner scans for: a column of its own width, in the text colour, bold.
-    refWidth: 5, refEmphasis: 'strong',
+    refWidth: look.narrow || look.tight ? undefined : 5, refEmphasis: 'strong',
     // In a side pane the buttons would eat the width the information needs: they go on a line of their own, under it.
     reveal: look.tight ? undefined : { pinned: true, slots: 2, children: actions },
   })
