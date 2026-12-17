@@ -5,7 +5,6 @@ export type Options = {
   letters?: Record<string, string>
   tokens?: TokenOverrides
   icons?: Record<string, string>
-  /** Absent, every part draws wide. */
   columns?: number
   density?: Density
   /** Absent, Button takes only Claude Code's `ButtonProps`: no `fill`, `pressed`, `group`, `onDismiss`, `role` or non-Text children. */
@@ -14,7 +13,6 @@ export type Options = {
 
 const HOST_BUTTON = ['key', 'label', 'hotkey', 'action', 'plain', 'dimColor', 'variant', 'role', 'autoFocus', 'hover', 'onPress']
 
-/** A host Button's children can only be Text and strings. */
 function textOnly(node: any): any[] {
   if (node === null || node === undefined || typeof node === 'boolean') return []
   if (Array.isArray(node)) return node.flatMap(textOnly)
@@ -23,7 +21,6 @@ function textOnly(node: any): any[] {
   return textOnly(node.props?.children ?? node.children)
 }
 
-/** A refused Button draws nothing. */
 function hostButton(Button: any) {
   return (props: any) => {
     const { children, ...rest } = props
@@ -34,7 +31,9 @@ function hostButton(Button: any) {
 
 export type Surface = ReturnType<typeof surfaceOf>
 
-export function surfaceOf(ui: any, surface: string, options: Options = {}) {
+export type SurfaceName = 'desktop' | 'terminal' | 'mobile' | 'vscode'
+
+export function surfaceOf(ui: any, surface: SurfaceName, options: Options = {}) {
   const { Box, Text, Link, Markdown, Code } = ui
   const Button = options.richButton ? ui.Button : hostButton(ui.Button)
   const draw = 'Svg' in ui && surface !== 'terminal'

@@ -3,6 +3,7 @@ import { Cell } from '../../primitives/cell'
 import { Hoverable } from '../../primitives/hoverable'
 import { nameTail, refButton, refInline } from '../../shared/tree-name'
 import type { Surface } from '../../surface'
+import { isInline } from './types'
 import type { TreeRowProps } from './types'
 
 function trunk(p: TreeRowProps) {
@@ -21,7 +22,7 @@ function trunkBelow(p: TreeRowProps) {
 export function terminal(k: Surface, p: TreeRowProps) {
   const { color, space, type } = k.tokens
   const scope = scopeOf(p.id)
-  const inline = !!p.detail && !!p.detailInline && k.breakpoint !== 'narrow'
+  const inline = !!p.detail && isInline(p) && k.breakpoint !== 'narrow'
   return (
     <k.Box key={p.id} flexDirection="column" position="relative" overflow="hidden" hover={{ scope }}>
       <k.Box key={`line:${p.id}`} flexDirection="row" alignItems="center" columnGap={space.gap} paddingLeft={p.depth === 0 ? 0 : undefined}>

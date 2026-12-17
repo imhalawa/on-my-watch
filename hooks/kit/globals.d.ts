@@ -1,4 +1,3 @@
-/** The elements are the kit's, not the DOM's, so props are open. */
 declare function h(type: unknown, props: Record<string, any> | null, ...children: any[]): any
 declare function Fragment(props: { children?: any }): any
 declare namespace h {

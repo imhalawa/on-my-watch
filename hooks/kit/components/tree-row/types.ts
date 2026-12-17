@@ -3,7 +3,7 @@ import type { ColorRole } from '../../tokens'
 export type TreeRowProps = {
   id: string
   name: string
-  ref?: { text: string; role?: ColorRole; href: string; /** Terminal only: a button that calls this with `href`; absent, a Link, which prints the URL. */onOpen?: (href: string) => unknown }
+  ref?: { text: string; role?: ColorRole; href: string; onOpen?: (href: string) => unknown }
   count?: string
   counts?: { icon: string; role: ColorRole; text: string; alt?: string; glyph?: string }[]
   depth: number
@@ -13,13 +13,15 @@ export type TreeRowProps = {
   chevron?: { open: boolean; onToggle: () => unknown }
   leading?: any
   detail?: any
-  /** Cells; unset, as wide as the title. */
   nameWidth?: number
+  detailPlacement?: 'inline' | 'below'
+  /** Deprecated: use `detailPlacement: 'inline'`. */
   detailInline?: boolean
   base?: boolean
   meta?: string
   reserve?: { meta?: boolean; slot?: boolean }
-  /** px; `meta` defaults to 48. */
   spacing?: { meta?: number }
-  reveal?: { pinned: boolean; children: any; /** Count of 24px controls in `children`; default 1. */slots?: number }
+  reveal?: { pinned: boolean; children: any; slots?: number }
 }
+
+export const isInline = (p: Pick<TreeRowProps, 'detailPlacement' | 'detailInline'>) => (p.detailPlacement ?? (p.detailInline ? 'inline' : 'below')) === 'inline'

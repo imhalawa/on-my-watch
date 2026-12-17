@@ -7,9 +7,9 @@ import { rule } from '../../shared/rule'
 import { nameTail, refInline } from '../../shared/tree-name'
 import { FILLER } from '../../shared/press'
 import type { Surface } from '../../surface'
+import { isInline } from './types'
 import type { TreeRowProps } from './types'
 
-// Laid out in px, not host cells, so lines and icons share one grid at any cell width.
 const ELBOW = 8
 const PITCH = 32 + ELBOW
 const INSET = 4
@@ -26,7 +26,6 @@ const PAD = (ROW - 1) / 2 // Box height, not padding: the host rounds fractional
 const padded = (k: Surface, id: string, child: any, extra: Record<string, unknown> = {}) =>
   inset(k, id, child, PAD, { wrap: 'padded', top: 'pad-top', bottom: 'pad-bottom' }, extra)
 
-/** Box spaces by cells; an Svg is the only way to space by px. */
 const space_ = spacer
 
 const chevron = (k: Surface, id: string, open: boolean, alt: string) => (
@@ -82,7 +81,7 @@ export function desktop(k: Surface, p: TreeRowProps) {
   const { color, space, type } = k.tokens
   const scope = scopeOf(p.id)
   const narrow = k.breakpoint === 'narrow'
-  const inline = !!p.detail && !!p.detailInline && !narrow
+  const inline = !!p.detail && isInline(p) && !narrow
   const base = !!p.base && p.depth === 0
   return (
     <k.Box key={p.id} flexDirection="column" flexShrink={0} position="relative" overflow="hidden" hover={{ scope }}>

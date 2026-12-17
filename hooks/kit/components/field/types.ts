@@ -3,7 +3,6 @@ export type FieldProps = {
   label: string
   required?: boolean
   hint?: string
-  /** Cells. Default 14. */
   labelWidth?: number
   children?: any
 }

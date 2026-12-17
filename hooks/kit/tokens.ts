@@ -27,7 +27,7 @@ export type Tokens = {
   ink: Record<ColorRole, string>
   tone: Record<Tone, { text: ColorRole; fill: ColorRole }>
   space: { gap: Step; inset: Step; insetX: Step; insetY: Step; indent: number; track: number; mark: number }
-  size: { icon: number; /** Lines of padding that make a bordered control 24px. */control: number; /** px between border and content. */pad: number; /** px between icon and text. */gap: number; rule: number; edge: number; divider: number; guide: number; bar: { width: number; height: number; cells: number }; breakpoint: { medium: number; wide: number } }
+  size: { icon: number; control: number; pad: number; gap: number; rule: number; edge: number; divider: number; guide: number; bar: { width: number; height: number; cells: number }; breakpoint: { medium: number; wide: number } }
   type: { body: TextStyle; strong: TextStyle; title: TextStyle; label: TextStyle; caption: TextStyle; meta: TextStyle; code: TextStyle }
 }
 
