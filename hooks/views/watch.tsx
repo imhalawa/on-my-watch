@@ -80,19 +80,20 @@ export function queryRow(k: Kit, card: string, p: Problem, look: { narrow: boole
   const over = <k.Box key={`alert:${key}`} width={look.wide ? ALERT_CELLS : undefined} flexShrink={look.tight ? 1 : 0} minWidth={0}><k.Text dimColor wrap="truncate-end">{p.alert}</k.Text></k.Box>
   const sinceSlot = <k.Box key={`since-slot:${key}`} width={look.wide ? SINCE_CELLS : undefined} flexShrink={look.tight ? 1 : 0}>{since && <k.Text key={`since:${key}`} dimColor wrap="truncate-end">{since}</k.Text>}</k.Box>
   const arrow = moved && <k.Text key={`moved:${key}`} color={moved[1]}>{moved[0]}</k.Text>
+  const bell = p.notify === false
+    ? k.Icon({ id: `quiet:${key}`, name: 'bell-off', alt: 'notifications off in the config', glyph: 'quiet', layout: { paddingX: 'xs' } })
+    : k.IconButton({ id: `bell:${entryKey(p)}`, icon: look.off ? 'bell-off' : 'bell', role: look.off ? 'muted' : 'success', alt: look.off ? 'notifications off' : 'notifications on', onPress: () => on.toggle(p) })
+  const actions = <k.Box key={`actions:${key}`} flexDirection="row" columnGap={1} alignItems="center">{bell}{k.IconButton({ id: `inv:${entryKey(p)}`, icon: 'investigate', role: 'info', alt: 'Investigate', onPress: () => on.investigate(p) })}</k.Box>
   const detail = look.tight ? (
     <k.Box key={`detail:${key}`} flexDirection="column">
       <k.Box key={`detail-a:${key}`} flexDirection="row" columnGap={1} alignItems="center">{bars}{envCell}</k.Box>
-      {(charted(p) || t?.isNew) && <k.Box key={`detail-b:${key}`} flexDirection="row" alignItems="center">{trend}</k.Box>}
+      <k.Box key={`detail-b:${key}`} flexDirection="row" columnGap={2} alignItems="center">{trend}{actions}</k.Box>
       <k.Box key={`detail-c:${key}`} flexDirection="row" columnGap={1} alignItems="center">{over}{arrow}</k.Box>
       {since && <k.Box key={`detail-d:${key}`} flexDirection="row" alignItems="center">{sinceSlot}</k.Box>}
     </k.Box>
   ) : (
     <k.Box key={`detail:${key}`} flexDirection="row" columnGap={look.narrow ? 1 : 2} alignItems="center">{bars}{envCell}{trend}{over}{sinceSlot}{arrow}</k.Box>
   )
-  const bell = p.notify === false
-    ? k.Icon({ id: `quiet:${key}`, name: 'bell-off', alt: 'notifications off in the config', glyph: 'quiet', layout: { paddingX: 'xs' } })
-    : k.IconButton({ id: `bell:${entryKey(p)}`, icon: look.off ? 'bell-off' : 'bell', role: look.off ? 'muted' : 'success', alt: look.off ? 'notifications off' : 'notifications on', onPress: () => on.toggle(p) })
   return k.TreeRow({
     id: `q:${key}`, name: p.label, depth: 0, selected: false,
     // `leading` is a 16px status icon in TreeRow: each priority has its own shape, so colour is never the only cue, and its name is the icon's alt.
@@ -101,7 +102,8 @@ export function queryRow(k: Kit, card: string, p: Problem, look: { narrow: boole
     // Wide: one line, with a fixed name column so the environment, chart and since start at the same x on every row.
     // Medium and narrow: the detail goes under the name, where it can't be cut or push the name into a wrap.
     detail, detailPlacement: look.wide ? 'inline' : 'below', nameWidth: look.wide ? NAME_CELLS : undefined,
-    reveal: { pinned: true, slots: 2, children: <k.Box key={`actions:${key}`} flexDirection="row" columnGap={1} alignItems="center">{bell}{k.IconButton({ id: `inv:${entryKey(p)}`, icon: 'investigate', role: 'info', alt: 'Investigate', onPress: () => on.investigate(p) })}</k.Box> },
+    // In a side pane the buttons would eat the width the information needs: they go on a line of their own, under it.
+    reveal: look.tight ? undefined : { pinned: true, slots: 2, children: actions },
   })
 }
 
