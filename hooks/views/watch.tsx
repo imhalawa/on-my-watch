@@ -38,7 +38,7 @@ export type WatchProps = {
 // The environment's column, in cells; a longer name is cut.
 const ENV_CELLS = 18
 // The name column, in cells: the value, label and alert line.
-const NAME_CELLS = { wide: 28, medium: 18 }
+const NAME_CELLS = 28
 
 // Space between two blocks, a Box height since the host rounds fractional padding down: half a line, 9px to 10px.
 const gap = (k: Kit, id: string) => <k.Box key={`gap:${id}`} height={0.5} flexShrink={0} />
@@ -51,19 +51,20 @@ export function queryRow(k: Kit, card: string, p: Problem, look: { narrow: boole
   const t = p.trend
   const tone = toneOfRank(p.priority)
   // Up or down against the last run: what an on-call glance needs, not the threshold it crossed.
-  const moved = p.raw != null && t?.previous != null && p.raw !== t.previous
-    ? (p.raw > t.previous ? ['↑', color.danger] as const : ['↓', color.success] as const) : null
+  // Flat is said too: no arrow would read as no data.
+  const moved = p.raw == null || t?.previous == null ? null
+    : p.raw > t.previous ? ['↑', color.danger] as const : p.raw < t.previous ? ['↓', color.success] as const : ['→', color.muted] as const
   const since = sinceText(p)
   // The environment first, in a column of its own width, so it lines up down every card.
   const detail = (
     <k.Box key={`detail:${key}`} flexDirection="row" columnGap={2} alignItems="center">
-      <k.Box key={`env:${key}`} width={look.narrow ? undefined : ENV_CELLS} flexShrink={0}><k.Text dimColor wrap="truncate-end">{p.env}</k.Text></k.Box>
+      <k.Box key={`env:${key}`} width={look.wide ? ENV_CELLS : undefined} flexShrink={0}><k.Text dimColor wrap="truncate-end">{p.env}</k.Text></k.Box>
       {look.wide && k.Icon({ id: `source:${key}`, name: p.source === 'logs' ? 'log' : p.source, alt: p.source, glyph: '' })}
       {t?.isNew && k.Tag({ id: `new:${key}`, text: 'new', tone: 'info', emphasis: 'plain' })}
       {charted(p) && k.Sparkline({
         id: `spark:${key}`, values: fromStart(t!.values), role: ROLE_OF[tone],
         threshold: p.threshold ?? undefined,
-        alt: `${p.label} over the last ${plural(t!.values.length, 'run')}`, width: look.narrow ? undefined : 96, height: 16,
+        alt: `${p.label} over the last ${plural(t!.values.length, 'run')}`, width: look.wide ? 96 : look.narrow ? 40 : 80, height: 16,
       })}
       {since && <k.Text key={`since:${key}`} dimColor wrap="truncate-end">{since}</k.Text>}
       {moved && <k.Text key={`moved:${key}`} color={moved[1]}>{moved[0]}</k.Text>}
@@ -78,9 +79,9 @@ export function queryRow(k: Kit, card: string, p: Problem, look: { narrow: boole
     leading: k.Icon({ id: `priority:${key}`, name: iconOfRank(p.priority), role: ROLE_OF[tone], alt: `${nameOf(p)} priority`, glyph: '' }),
     ref: { text: p.value, href: p.link, onOpen: on.open },
     count: p.alert,
-    detail, detailInline: true,
-    // A fixed name column so the environment, chart and since start at the same x on every row; narrow has no inline detail.
-    nameWidth: look.wide ? NAME_CELLS.wide : NAME_CELLS.medium,
+    // Wide: one line, with a fixed name column so the environment, chart and since start at the same x on every row.
+    // Medium and narrow: the detail goes under the name, where it can't be cut or push the name into a wrap.
+    detail, detailInline: look.wide, nameWidth: look.wide ? NAME_CELLS : undefined,
     reveal: { pinned: true, slots: 2, children: <k.Box key={`actions:${key}`} flexDirection="row" columnGap={1} alignItems="center">{bell}{k.IconButton({ id: `inv:${entryKey(p)}`, icon: 'investigate', alt: 'Investigate', onPress: () => on.investigate(p) })}</k.Box> },
   })
 }
@@ -138,7 +139,7 @@ export function WatchView(k: Kit, p: WatchProps) {
                           .filter(([, n]) => n > 0)
                           .map(([rk, n]) => (
                             <Box key={`count:${rk}`} flexDirection="row" columnGap={1} alignItems="center">
-                              {serviceCount(k, rk, n)}<Text bold>{String(n)}</Text>
+                              {serviceCount(k, rk, n)}<Text bold color={k.tokens.color[ROLE_OF[toneOfRank(rk)]]}>{String(n)}</Text>
                             </Box>
                           ))}
                       </Box>
