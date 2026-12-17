@@ -113,7 +113,7 @@ export function queryRow(k: Kit, card: string, p: Problem, look: { narrow: boole
         <k.Box flexDirection="row" columnGap={1} alignItems="center" flexShrink={1} minWidth={0}>{bars}{envCell}</k.Box>
         {look.tight ? actions : trend}
       </k.Box>
-      {gap(k, `detail-mid:${key}`)}
+      <k.Box key={`detail-mid:${key}`} height={0.25} flexShrink={0} />
       <k.Box flexDirection="row" flexWrap="wrap" columnGap={1} alignItems="center">{look.tight && trend}{overArrow}{sinceSlot}</k.Box>
     </k.Box>
   ) : (
