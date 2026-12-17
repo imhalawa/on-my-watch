@@ -399,9 +399,8 @@ test('medium, a row keeps its chart and since under the label', async ($, on) =>
 test('the window is chosen in the header; three filters stay below, named short when narrow', async ($, on) => {
   const { ui: wide } = await mounted($, on, { ...RESULT, window: '15m' }, at(120), { window: '1h' })
   expect((await wide.findAll({ key: 'header' }))[0].children.flat(9).some((c: any) => JSON.stringify(c ?? '').includes('"window"'))).toBe(true)
-  // Wide, the three filters sit in the header with the window; below that they take a row of their own.
-  expect(await wide.findAll({ key: 'filters' })).toHaveLength(0)
-  expect((await wide.findAll({ key: 'header' }))[0].children.flat(9).some((c: any) => JSON.stringify(c ?? '').includes('"envs"'))).toBe(true)
+  // At every width the three filters take a row of their own, in slots of fixed width so a menu opens under its trigger.
+  expect((await wide.findAll({ key: 'filters' }))[0].children.filter(Boolean)).toHaveLength(3)
   // The config's own window, not the last run's: that run may have checked another window picked earlier.
   expect(await optionsOf(wide, 'window')).toContain('Config: last hour')
   await wide.unmount()

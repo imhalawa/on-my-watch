@@ -45,8 +45,6 @@ const NAME_CELLS = 28
 // Medium has room for one line too, with a shorter name column.
 const MEDIUM_NAME_CELLS = 20
 const INLINE_COLUMNS = 72
-// The four pickers share the header's line only from here; below it the three filters take a row of their own.
-const HEADER_COLUMNS = 96
 const ALERT_CELLS = 6
 // An environment such as `Legacy production` is about 16 characters: a medium row keeps room for it.
 const MEDIUM_ENV_CELLS = 12
@@ -54,19 +52,18 @@ const WARN_AT = 0.8
 // The chart below medium, in px: also the width the `new` tag's slot keeps, so the columns after it stay put.
 const CHART_SMALL = 50
 const TIGHT_COLUMNS = 32
-// Where an open menu starts, in cells from the pane's top left: under its trigger. With the four pickers on one row they sit
-// side by side; below that the window is on the first row and the filters on their own row.
-const MENU_AT: Record<string, { top: number; left: number }> = { window: { top: 1.5, left: 13 }, priorities: { top: 1.5, left: 29 }, names: { top: 1.5, left: 44 }, envs: { top: 1.5, left: 58 } }
+// Where an open menu starts, in cells from the pane's top left, under its trigger. The window is on the header's first row after a slot for
+// the counts; the three filters are on a row of their own, each in a slot of fixed width, so a menu knows where its trigger is.
+const COUNTS_CELLS = 13
 // The cells the value's link takes at the start of a row's name column.
 const REF_CELLS = 5
-const SLOT_CELLS: Record<string, number> = { priorities: 11, names: 12, envs: 9 }
-const SLOT_LEFT: Record<string, number> = { priorities: 0, names: 12, envs: 25 }
-const menuAt = (id: string, inline: boolean, tight: boolean, narrow: boolean) => {
-  const at = MENU_AT[id] ?? { top: 1.5, left: 0 }
-  if (inline) return at
+// Wide shows 'All priorities', 'All repositories', 'All environments'; below it the words are short.
+const SLOT_CELLS = (wide: boolean): Record<string, number> => (wide ? { priorities: 13, names: 15, envs: 16 } : { priorities: 11, names: 12, envs: 9 })
+const slotLeft = (wide: boolean, id: string) => { const c = SLOT_CELLS(wide); return id === 'priorities' ? 0 : id === 'names' ? c.priorities! + 1 : c.priorities! + c.names! + 2 }
+const menuAt = (id: string, wide: boolean, tight: boolean, narrow: boolean) => {
   // Medium: the filters sit in slots of fixed width, so a menu opens under its own trigger. Narrower they wrap and the menus open at the left edge.
   // Measured in the app: a line is 18px, the header's first row 24px, so the filters' row ends about 3 lines down.
-  if (!narrow) return { top: id === 'window' ? 1.5 : 3, left: id === 'window' ? 13 : 1 + (SLOT_LEFT[id] ?? 0) }
+  if (!narrow) return { top: id === 'window' ? 1.5 : 3, left: id === 'window' ? 1 + COUNTS_CELLS + 1 : 1 + slotLeft(wide, id) }
   return { top: id === 'window' ? 1.5 : tight ? (id === 'envs' ? 9.8 : 7.5) : 5.3, left: 0 }
 }
 // Cells a row's detail loses to the card's padding and the type icon beside it.
@@ -167,13 +164,12 @@ export function WatchView(k: Kit, p: WatchProps) {
   // Wide rows also say since when and what they read; below that the label keeps the room.
   const wide = k.breakpoint === 'wide'
   const inline = wide || (!narrow && (p.columns ?? k.columns) >= INLINE_COLUMNS)
-  const headInline = (p.columns ?? k.columns) >= HEADER_COLUMNS
   // The host has no z-index and paints in tree order, so an open menu is drawn last, at the root's end, where its trigger is.
   const menus = new Map<string, unknown>()
   const picker = (id: string, letter: string, options: Opt[], value: string) => {
-    const d = k.Dropdown({ id, value, options, open: p.open === id, letter, at: menuAt(id, headInline, tight, narrow), onToggle: () => on.menu(id), onPick: (v: string) => on.pick(id, v) })
+    const d = k.Dropdown({ id, value, options, open: p.open === id, letter, at: menuAt(id, wide, tight, narrow), onToggle: () => on.menu(id), onPick: (v: string) => on.pick(id, v) })
     menus.set(id, d.menu)
-    return <Box key={`menu:${id}`} position="relative" flexShrink={0} width={!headInline && !narrow ? SLOT_CELLS[id] : undefined}>{d.trigger}</Box>
+    return <Box key={`menu:${id}`} position="relative" flexShrink={0} width={!narrow ? SLOT_CELLS(wide)[id] : undefined}>{d.trigger}</Box>
   }
   const refresh = (part: Part | 'all') => refreshLine(k, part, p.busy, p.since, () => on.refresh(part))
   const back = k.Action({ id: 'back', label: '← Latest', letter: 'back', onPress: on.back })
@@ -230,7 +226,8 @@ export function WatchView(k: Kit, p: WatchProps) {
           // Line one: what the last check found, History and Refresh; line two: what to show and check.
           <Box key="watch" flexDirection="column">
             <Box key="header" flexDirection="row" flexWrap="wrap" justifyContent="space-between" alignItems="center" columnGap={2} rowGap={1} paddingX={1}>
-              <Box flexDirection="row" flexShrink={1} minWidth={0} columnGap={1} rowGap={1} alignItems="center" flexWrap={headInline ? undefined : 'wrap'}>
+              <Box flexDirection="row" flexShrink={1} minWidth={0} columnGap={1} rowGap={1} alignItems="center" flexWrap={narrow ? 'wrap' : 'nowrap'}>
+                <Box key="status" flexShrink={0} width={!narrow ? COUNTS_CELLS : undefined}>
                 {!r.checkedAt
                   ? <Text dimColor>not checked yet</Text>
                   : r.status === 'failed'
@@ -247,9 +244,8 @@ export function WatchView(k: Kit, p: WatchProps) {
                           ))}
                       </Box>
                       : <Text dimColor>{r.problems.length ? 'Nothing urgent' : 'Checked'}</Text>}
+                </Box>
                 {picker('window', 'window', p.windows, p.window)}
-                {/* Wide, all four pickers fit one row; narrower, the three filters take a row of their own. */}
-                {headInline && <>{picker('priorities', 'priorities', p.priorities, p.priority)}{picker('names', 'names', p.names, p.name)}{picker('envs', 'envs', p.envs, p.env)}</>}
                 {r.checkedAt && wide && <Text key="checked" dimColor>{refreshed(r.checkedAt)}</Text>}
               </Box>
               <Box flexDirection="row" columnGap={1} alignItems="center" flexShrink={0} flexGrow={1} justifyContent={wide ? 'flex-end' : 'space-between'}>
@@ -262,7 +258,7 @@ export function WatchView(k: Kit, p: WatchProps) {
                 </Box>
               </Box>
             </Box>
-            {!headInline && <>
+            {<>
               {gap(k, 'filters')}
               <Box key="filters" flexDirection="row" flexWrap="wrap" columnGap={1} rowGap={1} alignItems="center" paddingX={1}>
                 {picker('priorities', 'priorities', p.priorities, p.priority)}
