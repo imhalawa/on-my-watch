@@ -27,6 +27,7 @@ const span = atom({ plugin: 'on-my-watch', key: 'span' } as const, '3d')
 const hideBots = atom({ plugin: 'on-my-watch', key: 'hideBots' } as const, false)
 const prState = atom({ plugin: 'on-my-watch', key: 'prState' } as const, 'open')
 // Long lists draw a page at a time: the pull requests' page, and the open repository's page of queries.
+const historyPage = atom({ plugin: 'on-my-watch', key: 'historyPage' } as const, 1)
 const prPage = atom({ plugin: 'on-my-watch', key: 'prPage' } as const, 1)
 // Watch narrows to one priority, name or environment; empty is all. The choices come from the config's queries.
 const priorityFilter = atom({ plugin: 'on-my-watch', key: 'priorityFilter' } as const, '')
@@ -938,7 +939,11 @@ export const register: Register = on => {
     }
 
     if (view === 'history') {
-      const past = await read($, runs)
+      const all = await read($, runs)
+      // Hundreds of runs pile up; drawing them all is a tree the pane cannot take, so one page at a time.
+      const pages = Math.max(1, Math.ceil(all.length / PAGE))
+      const page = Math.min(await read($, historyPage), pages)
+      const past = all.slice((page - 1) * PAGE, page * PAGE)
       return (
         <Box flexDirection="column">
           <Box flexDirection="row" justifyContent="space-between"><Text bold>History</Text>{back}</Box>
@@ -965,6 +970,7 @@ export const register: Register = on => {
               })}
             </Box>
           ))}
+          {pager(k, 'history-page', page, pages, n => update($, historyPage, () => n))}
         </Box>
       )
     }
