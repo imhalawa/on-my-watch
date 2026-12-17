@@ -90,6 +90,7 @@ export function desktop(k: Surface, p: TreeRowProps) {
   const scope = scopeOf(p.id)
   const narrow = k.breakpoint === 'narrow'
   const inline = !!p.detail && !!p.detailInline && !narrow
+  const base = !!p.base && p.depth === 0
   return (
     <k.Box key={p.id} flexDirection="column" flexShrink={0} position="relative" overflow="hidden" hover={{ scope }}>
       {guides(k, p)}
@@ -142,6 +143,12 @@ export function desktop(k: Surface, p: TreeRowProps) {
       )}
       {p.detail && !inline && (
         <k.Box key={`detail-end:${p.id}`} height={PAD} flexShrink={0} />
+      )}
+      {base && (
+        // The row's width, as high as its 1px drawing (a Box height is in cells, not px): a clipped line, so it spans whatever the pane is. The next row's trunk starts at its top edge, directly under this one.
+        <k.Box key={`base:${p.id}`} flexDirection="column" flexShrink={0} minWidth={0} overflow="hidden">
+          <k.Svg source={`<svg xmlns="http://www.w3.org/2000/svg" width="${k.tokens.size.guide}" height="1"><path d="M0 0.5H${k.tokens.size.guide}" stroke="${k.tokens.ink.muted}" stroke-width="${k.tokens.size.rule}" fill="none" shape-rendering="crispEdges"/></svg>`} alt="" width={k.tokens.size.guide} height={1} />
+        </k.Box>
       )}
     </k.Box>
   )

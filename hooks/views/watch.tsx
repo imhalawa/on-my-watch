@@ -3,7 +3,7 @@
 import type { Kit } from '../kit'
 import type { Part, Problem, Result } from '../../types'
 import { ROLE_OF, charted, entryKey, fromStart, nameOf, plural, refreshed, sinceText, spanText, time, toneOfRank, when } from './format'
-import { type Opt, dismiss, pausedNote, pickMenu, refreshLine, rule, serviceCount } from './shared'
+import { type Opt, dismiss, pausedNote, pickMenu, refreshLine, serviceCount } from './shared'
 
 export type WatchProps = {
   /** The run to draw, already narrowed by the filters. */
@@ -155,7 +155,7 @@ export function WatchView(k: Kit, p: WatchProps) {
         // No outline: the title row and the whitespace above it set a card apart.
         return (
           <Box key={id} flexDirection="column">
-            {i > 0 && rule(k, id)}
+            {i > 0 && k.Divider({ id: `rule:${id}`, direction: 'horizontal' })}
             <Box key={`head:${id}`} flexDirection="row" alignItems="center" columnGap={2}>
               <Box key={`title:${id}`} flexGrow={1} minWidth={0}><Text bold>{first.name}</Text></Box>
               <Box key={`card-tags:${id}`} flexDirection="row" columnGap={2} alignItems="center" flexShrink={0}>

@@ -54,6 +54,12 @@ export function terminal(k: Surface, p: TreeRowProps) {
           <k.Box key={`detail-body:${p.id}`} minWidth={0} paddingLeft={p.depth === 0 ? 3 : p.chevron ? 2 : 1}>{p.detail}</k.Box>
         </k.Box>
       )}
+      {p.base && p.depth === 0 && (
+        // `┬` where the first child's `├─` or `└─` leaves it, in the column the root's own trunk uses.
+        <k.Box key={`base:${p.id}`} height={1} overflow="hidden" flexShrink={0}>
+          <k.Text color={color.muted} wrap="wrap">{`${p.chevron?.open ? '┬' : '─'}${'─'.repeat(300)}`}</k.Text>
+        </k.Box>
+      )}
     </k.Box>
   )
 }
