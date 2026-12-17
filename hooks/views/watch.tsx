@@ -176,9 +176,11 @@ export function WatchView(k: Kit, p: WatchProps) {
                 {picker('window', 'window', p.windows, p.window)}
                 {/* Wide, all four pickers fit one row; narrower, the three filters take a row of their own. */}
                 {wide && <>{picker('priorities', 'priorities', p.priorities, p.priority)}{picker('names', 'names', p.names, p.name)}{picker('envs', 'envs', p.envs, p.env)}</>}
-                {r.checkedAt && <Text key="checked" dimColor>{refreshed(r.checkedAt)}</Text>}
+                {r.checkedAt && !tight && <Text key="checked" dimColor>{refreshed(r.checkedAt)}</Text>}
               </Box>
-              <Box flexDirection="row" columnGap={1} alignItems="center" flexShrink={0} flexGrow={1} justifyContent="flex-end">
+              <Box flexDirection="row" columnGap={1} alignItems="center" flexShrink={0} flexGrow={1} justifyContent={tight ? 'space-between' : 'flex-end'}>
+                {/* In a side pane the time shares the line the two icons are on, instead of taking one of its own. */}
+                {r.checkedAt && tight && <Text key="checked" dimColor>{refreshed(r.checkedAt)}</Text>}
                 {pausedNote(k, p.pausedAt)}
                 {k.Action({ id: 'history', label: 'History', icon: 'history', role: 'info', letter: 'history', onPress: on.history })}
                 {refresh('watch')}
