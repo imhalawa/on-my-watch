@@ -55,17 +55,18 @@ const CHART_SMALL = 50
 const TIGHT_COLUMNS = 32
 // Where an open menu starts, in cells from the pane's top left: under its trigger. With the four pickers on one row they sit
 // side by side; below that the window is on the first row and the filters on their own row.
-const MENU_AT: Record<string, { top: number; left: number }> = { window: { top: 3, left: 13 }, priorities: { top: 3, left: 29 }, names: { top: 3, left: 44 }, envs: { top: 3, left: 58 } }
+const MENU_AT: Record<string, { top: number; left: number }> = { window: { top: 1.5, left: 13 }, priorities: { top: 1.5, left: 29 }, names: { top: 1.5, left: 44 }, envs: { top: 1.5, left: 58 } }
 // The cells the value's link takes at the start of a row's name column.
 const REF_CELLS = 5
 const SLOT_CELLS: Record<string, number> = { priorities: 11, names: 12, envs: 9 }
 const SLOT_LEFT: Record<string, number> = { priorities: 0, names: 12, envs: 25 }
 const menuAt = (id: string, inline: boolean, tight: boolean, narrow: boolean) => {
-  const at = MENU_AT[id] ?? { top: 3, left: 0 }
+  const at = MENU_AT[id] ?? { top: 1.5, left: 0 }
   if (inline) return at
   // Medium: the filters sit in slots of fixed width, so a menu opens under its own trigger. Narrower they wrap and the menus open at the left edge.
-  if (!narrow) return { top: id === 'window' ? 3 : 6, left: id === 'window' ? 13 : 1 + (SLOT_LEFT[id] ?? 0) }
-  return { top: id === 'window' ? 3 : tight ? (id === 'envs' ? 11 : 8.5) : 6, left: 0 }
+  // Measured in the app: a line is 18px, the header's first row 24px, so the filters' row ends about 3 lines down.
+  if (!narrow) return { top: id === 'window' ? 1.5 : 3, left: id === 'window' ? 13 : 1 + (SLOT_LEFT[id] ?? 0) }
+  return { top: id === 'window' ? 1.5 : tight ? (id === 'envs' ? 9.8 : 7.5) : 5.3, left: 0 }
 }
 // Cells a row's detail loses to the card's padding and the type icon beside it.
 const DETAIL_INSET = 2
@@ -208,7 +209,6 @@ export function WatchView(k: Kit, p: WatchProps) {
 
   return (
     <Box flexDirection="column" position="relative">
-      {dismiss(k, p.open, () => on.menu(p.open))}
       {r.setup?.filter(s => s.tool === 'pup').map(s => (
         <Box key={`setup:${s.tool}`} flexDirection="row" flexWrap="wrap" columnGap={2} alignItems="center">
           {k.Notice({ id: `setup:${s.tool}`, tone: 'warning', text: s.fix })}
@@ -309,6 +309,8 @@ export function WatchView(k: Kit, p: WatchProps) {
       })}
 
       {r.errors.map(err => <Text key={`error:${err}`} dimColor wrap="truncate-end">{err}</Text>)}
+      {/* After everything it can cover, before the menu: a press on anything else closes the menu. */}
+      {dismiss(k, p.open, () => on.menu(p.open))}
       {menus.get(p.open)}
     </Box>
   )
