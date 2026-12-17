@@ -71,7 +71,7 @@ const gap = (k: Kit, id: string) => <k.Box key={`gap:${id}`} height={0.5} flexSh
 
 // One query over its line: its priority, the value as a link to Datadog, its label and alert line; under it what it
 // reads, the chart, since when and up or down; the bell and Investigate at the end.
-export function queryRow(k: Kit, card: string, p: Problem, look: { narrow: boolean; wide: boolean; inline: boolean; tight: boolean; off: boolean; columns: number; same?: { alert: string; since: string } }, on: WatchProps['on']) {
+export function queryRow(k: Kit, card: string, p: Problem, look: { narrow: boolean; wide: boolean; inline: boolean; tight: boolean; off: boolean; columns: number; same?: { alert: string; since: string }; slots?: { trend: boolean; alert: boolean; since: boolean } }, on: WatchProps['on']) {
   const { color } = k.tokens
   const key = `${card}:${p.label}@${p.env}`
   const t = p.trend
@@ -125,7 +125,9 @@ export function queryRow(k: Kit, card: string, p: Problem, look: { narrow: boole
       <k.Box flexDirection="row" flexWrap="wrap" columnGap={1} alignItems="center">{look.tight && trend}{overArrow}{sinceSlot}</k.Box>
     </k.Box>
   ) : (
-    <k.Box key={`detail:${key}`} flexDirection="row" columnGap={look.wide ? 2 : 1} alignItems="center">{bars}{envCell}{trend}{overArrow}{sinceSlot}</k.Box>
+    // A column no row of the run fills (an archived run has no charts) is left out, and the others take its room.
+    // As tall as the buttons at its end (24px, a line being 18px), so their hover highlight is not cut when no chart makes the row taller.
+    <k.Box key={`detail:${key}`} flexDirection="row" columnGap={look.wide ? 2 : 1} alignItems="center" height={24 / 18}>{bars}{envCell}{(look.slots?.trend ?? true) && trend}{(look.slots?.alert ?? true) && overArrow}{(look.slots?.since ?? true) && sinceSlot}</k.Box>
   )
   return k.TreeRow({
     id: `q:${key}`, name: p.label, depth: 0, selected: false,
@@ -178,6 +180,12 @@ export function WatchView(k: Kit, p: WatchProps) {
     return top && top[1] > 1 ? top[0] : ''
   }
   const same = { alert: shared(q => q.alert ?? ''), since: shared(sinceText) }
+  const alertOf = (q: Problem) => (q.alert === same.alert ? '' : q.alert ?? '')
+  const slots = {
+    trend: r.problems.some(q => charted(q) || q.trend?.isNew),
+    alert: r.problems.some(q => alertOf(q) || (q.raw != null && q.trend?.previous != null && !charted(q))),
+    since: r.problems.some(q => sinceText(q) && sinceText(q) !== same.since),
+  }
   const sameNote = [same.alert, same.since].filter(Boolean).join('  ')
   cards.sort((a, b) => rank(a[0]!) - rank(b[0]!) || a[0]!.name.localeCompare(b[0]!.name))
 
@@ -273,7 +281,7 @@ export function WatchView(k: Kit, p: WatchProps) {
                     <Box key={`slot:${id}:${service}:${q.label}@${q.env}`} flexDirection="column">
                       {gap(k, `row-gap:${id}:${service}:${q.label}@${q.env}`)}
                       {at > 0 && <>{k.Divider({ id: `row-rule:${id}:${service}:${q.label}@${q.env}`, direction: 'horizontal', variant: 'dashed', tone: 'strong' })}{gap(k, `row-rule-gap:${id}:${service}:${q.label}@${q.env}`)}</>}
-                      {queryRow(k, `${id}:${service}`, q, { narrow, wide, inline, tight, columns: p.columns ?? k.columns, off: p.quiet.includes(entryKey(q)), same }, on)}
+                      {queryRow(k, `${id}:${service}`, q, { narrow, wide, inline, tight, columns: p.columns ?? k.columns, off: p.quiet.includes(entryKey(q)), same, slots }, on)}
                     </Box>
                   ))}
                 </Box>
