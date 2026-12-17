@@ -204,16 +204,16 @@ test('one name in two environments is one card, with the environment on each row
   expect(await ui.find({ key: ROW('Errors', 'Giftcard', 'Activation', 'Production'), text: /Production/ })).toBeDefined()
 })
 
-test('every Datadog priority, P1 to P5, has its own icon and a count in the header', async ($, on) => {
+test('every priority level has its own icon on its rows; the header counts only the urgent ones', async ($, on) => {
   const all = { ...RESULT, problems: [1, 2, 3, 4, 5].map(n => problem(`Svc${n}`, 'Api', 'Production', `Label ${n}`, n, 'logs', String(n), 'above 1', { raw: n })) }
   const { ui } = await mounted($, on, all)
-  const node = (await ui.findAll({ key: 'counts' }))[0]
-  const counted = JSON.stringify(node)
-  expect(counted.match(/\d+ (High|Medium|Low|P4|P5) services?/g)).toEqual(['1 High service', '1 Medium service', '1 Low service', '1 P4 service', '1 P5 service'])
+  // Low and below stay in the rows: the header says what needs attention.
+  const counted = JSON.stringify((await ui.findAll({ key: 'counts' }))[0])
+  expect(counted.match(/\d+ (High|Medium|Low|P4|P5) services?/g)).toEqual(['1 High service', '1 Medium service'])
   // Five different shapes, colours aside: no priority is told apart by colour alone.
   const sources: string[] = []
-  const walk = (n: any) => { if (n?.props?.source) sources.push(String(n.props.source).replace(/(stroke|fill)="#[0-9A-Fa-f]{6}"/g, '')); (n?.children ?? []).forEach(walk) }
-  walk(node)
+  const walk = (n: any) => { if (n?.props?.source && / priority$/.test(String(n.props.alt ?? ''))) sources.push(String(n.props.source).replace(/(stroke|fill)="#[0-9A-Fa-f]{6}"/g, '')); (n?.children ?? []).forEach(walk) }
+  for (const row of await ui.findAll({ type: 'Box' })) if (/^q:/.test(String((row as any).key))) walk(row)
   expect(new Set(sources).size).toBe(5)
 })
 
@@ -225,15 +225,15 @@ test('a row\'s chart draws its threshold line', async ($, on) => {
 
 test('one card per name and environment, the most urgent first, a row per query over its line', async ($, on) => {
   const { ui } = await mounted($, on)
-  // One icon and count per priority, High first: 1 High, 1 Medium, 1 Low.
+  // One icon and count per urgent priority, High first: 1 High, 1 Medium.
   const counted = (await ui.findAll({ key: 'counts' }))[0]
   // The count is of services, so its icon is a service in the priority's colour.
-  expect(JSON.stringify(counted).match(/\d+ (High|Medium|Low) services?/g)).toEqual(['1 High service', '1 Medium service', '1 Low service'])
+  expect(JSON.stringify(counted).match(/\d+ (High|Medium|Low) services?/g)).toEqual(['1 High service', '1 Medium service'])
   const cards = (await ui.findAll({ type: 'Box' })).map((b: any) => String(b.key)).filter(k => /^card:[^:]+$/.test(k))
   expect(cards).toEqual(['card:API', 'card:Worker'])
   // Watch cards carry no outline.
   expect((await ui.findAll({ key: 'card:API' }))[0].props.borderStyle).toBeUndefined()
-  expect(await ui.find({ key: 'card:API', text: /API.*2 alerts.*Error logs.*Production.*Slow requests.*Production/ })).toBeDefined()
+  expect(await ui.find({ key: 'card:API', text: /API.*Error logs.*Production.*Slow requests.*Production/ })).toBeDefined()
   expect(await ui.find({ key: ROW('Error logs'), text: /72.*Error logs.*above 20/ })).toBeDefined()
 })
 test('priority, name and environment pickers narrow Watch; their choices come from the config', async ($, on) => {

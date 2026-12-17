@@ -61,18 +61,19 @@ export function queryRow(k: Kit, card: string, p: Problem, look: { narrow: boole
       <k.Box key={`env:${key}`} width={look.wide ? ENV_CELLS : undefined} flexShrink={0}><k.Text dimColor wrap="truncate-end">{p.env}</k.Text></k.Box>
       {look.wide && k.Icon({ id: `source:${key}`, name: p.source === 'logs' ? 'log' : p.source, alt: p.source, glyph: '' })}
       {t?.isNew && k.Tag({ id: `new:${key}`, text: 'new', tone: 'info', emphasis: 'plain' })}
-      {charted(p) && k.Sparkline({
+      {/* On a panel and 24px tall, so a small rise still reads against the threshold line. */}
+      {charted(p) && <k.Box key={`chart:${key}`} flexShrink={0} backgroundColor={color.panel}>{k.Sparkline({
         id: `spark:${key}`, values: fromStart(t!.values), role: ROLE_OF[tone],
         threshold: p.threshold ?? undefined,
-        alt: `${p.label} over the last ${plural(t!.values.length, 'run')}`, width: look.wide ? 96 : look.narrow ? 40 : 80, height: 16,
-      })}
+        alt: `${p.label} over the last ${plural(t!.values.length, 'run')}`, width: look.wide ? 96 : look.narrow ? 40 : 80, height: 24,
+      })}</k.Box>}
       {since && <k.Text key={`since:${key}`} dimColor wrap="truncate-end">{since}</k.Text>}
       {moved && <k.Text key={`moved:${key}`} color={moved[1]}>{moved[0]}</k.Text>}
     </k.Box>
   )
   const bell = p.notify === false
     ? k.Icon({ id: `quiet:${key}`, name: 'bell-off', alt: 'notifications off in the config', glyph: 'quiet' })
-    : k.IconButton({ id: `bell:${entryKey(p)}`, icon: look.off ? 'bell-off' : 'bell', alt: look.off ? 'notifications off' : 'notifications on', onPress: () => on.toggle(p) })
+    : k.IconButton({ id: `bell:${entryKey(p)}`, icon: look.off ? 'bell-off' : 'bell', role: look.off ? 'muted' : 'success', alt: look.off ? 'notifications off' : 'notifications on', onPress: () => on.toggle(p) })
   return k.TreeRow({
     id: `q:${key}`, name: p.label, depth: 0, selected: false,
     // `leading` is a 16px status icon in TreeRow: each priority has its own shape, so colour is never the only cue, and its name is the icon's alt.
@@ -82,7 +83,7 @@ export function queryRow(k: Kit, card: string, p: Problem, look: { narrow: boole
     // Wide: one line, with a fixed name column so the environment, chart and since start at the same x on every row.
     // Medium and narrow: the detail goes under the name, where it can't be cut or push the name into a wrap.
     detail, detailPlacement: look.wide ? 'inline' : 'below', nameWidth: look.wide ? NAME_CELLS : undefined,
-    reveal: { pinned: true, slots: 2, children: <k.Box key={`actions:${key}`} flexDirection="row" columnGap={1} alignItems="center">{bell}{k.IconButton({ id: `inv:${entryKey(p)}`, icon: 'investigate', alt: 'Investigate', onPress: () => on.investigate(p) })}</k.Box> },
+    reveal: { pinned: true, slots: 2, children: <k.Box key={`actions:${key}`} flexDirection="row" columnGap={1} alignItems="center">{bell}{k.IconButton({ id: `inv:${entryKey(p)}`, icon: 'investigate', role: 'info', alt: 'Investigate', onPress: () => on.investigate(p) })}</k.Box> },
   })
 }
 
@@ -132,10 +133,10 @@ export function WatchView(k: Kit, p: WatchProps) {
                   ? <Text dimColor>not checked yet</Text>
                   : r.status === 'failed'
                     ? k.Tag({ id: 'failed', text: 'check failed', tone: 'danger', emphasis: 'plain' })
-                    : r.problems.length
-                      // How many services each priority has failing, the most urgent first.
+                    : r.problems.some(q => (q.priority ?? 9) <= 2)
+                      // How many services each urgent priority has failing, the most urgent first; the lowest level stays in the rows.
                       ? <Box key="counts" flexDirection="row" columnGap={2} alignItems="center">
-                        {[...RANKS, null].map(rk => [rk, r.problems.filter(q => (q.priority ?? null) === rk).length] as const)
+                        {RANKS.filter(rk => rk <= 2).map(rk => [rk, r.problems.filter(q => (q.priority ?? null) === rk).length] as const)
                           .filter(([, n]) => n > 0)
                           .map(([rk, n]) => (
                             <Box key={`count:${rk}`} flexDirection="row" columnGap={1} alignItems="center">
@@ -143,7 +144,7 @@ export function WatchView(k: Kit, p: WatchProps) {
                             </Box>
                           ))}
                       </Box>
-                      : <Text dimColor>Checked</Text>}
+                      : <Text dimColor>{r.problems.length ? 'Nothing urgent' : 'Checked'}</Text>}
                 {picker('window', 'window', p.windows, p.window)}
                 {r.checkedAt && <Text key="checked" dimColor>{wide ? refreshed(r.checkedAt) : when(r.checkedAt)}</Text>}
               </Box>
@@ -175,11 +176,6 @@ export function WatchView(k: Kit, p: WatchProps) {
             {i > 0 && <>{gap(k, `above:${id}`)}{k.Divider({ id: `rule:${id}`, direction: 'horizontal' })}{gap(k, `below:${id}`)}</>}
             <Box key={`head:${id}`} flexDirection="row" alignItems="center" columnGap={2}>
               <Box key={`title:${id}`} flexGrow={1} minWidth={0}><Text bold>{first.name}</Text></Box>
-              <Box key={`card-tags:${id}`} flexDirection="row" columnGap={2} alignItems="center" flexShrink={0}>
-                {/* Words, not boxed tags: the worst priority in its tone, the count dim. */}
-                <Text key={`${id}:priority`} color={k.tokens.color[ROLE_OF[toneOfRank(first.priority)]]}>{nameOf(first)}</Text>
-                <Text key={`${id}:count`} dimColor>{plural(list.length, 'alert')}</Text>
-              </Box>
             </Box>
             {/* Every service gets its heading, one query or many, so every card reads the same way. */}
             {[...new Set(list.map(q => q.service ?? ''))].map(service => (
