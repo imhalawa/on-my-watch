@@ -121,11 +121,13 @@ export function queryRow(k: Kit, card: string, p: Problem, look: { narrow: boole
     // A column no row of the run fills (an archived run has no charts) is left out, and the others take its room.
     <k.Box key={`detail:${key}`} flexDirection="row" columnGap={look.wide ? 2 : 1} alignItems="center">{bars}{envCell}{(look.slots?.trend ?? true) && trend}{(look.slots?.alert ?? true) && overArrow}{(look.slots?.since ?? true) && sinceSlot}</k.Box>
   )
-  // The Chart under an opened row: the runs against the limit.
+  // What the run has seen, for the Chart under an opened row: the values, the limit, and where the latest stretch over the limit began.
   const values = t?.values ?? []
+  const atOrOver = p.threshold == null ? 0 : values.length - 1 - values.map(v => v != null && v >= p.threshold!).lastIndexOf(false)
+  const crossed = atOrOver > 0 && atOrOver < values.length ? values.length - atOrOver : null
   const chart = look.open && values.length > 0 && k.Chart({
     id: `chart:${key}`, title: p.label, values, limit: p.threshold ?? undefined,
-    from: `-${values.length} runs`, to: 'now',
+    marker: crossed == null ? undefined : { at: crossed, label: 'crossed' }, from: `-${values.length} runs`, to: 'now',
     alt: `${p.label} over the last ${plural(values.length, 'run')}${p.threshold == null ? '' : `, limit ${p.threshold}`}`,
   })
   const row = k.TreeRow({
