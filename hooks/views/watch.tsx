@@ -42,6 +42,7 @@ const ENV_CELLS = 18
 // The name column, in cells: the value, label and alert line.
 const NAME_CELLS = 28
 const ALERT_CELLS = 10
+const WARN_AT = 0.8
 const TIGHT_COLUMNS = 32
 const TREND_CELLS = 13
 const SINCE_CELLS = 13
@@ -70,8 +71,10 @@ export function queryRow(k: Kit, card: string, p: Problem, look: { narrow: boole
       {t?.isNew && k.Tag({ id: `new:${key}`, text: 'new', tone: 'info', emphasis: 'plain' })}
       {/* On a panel and 24px tall, so a small rise still reads against the threshold line. */}
       {charted(p) && <k.Box key={`chart:${key}`} flexShrink={0} backgroundColor={color.panel}>{k.Sparkline({
-        id: `spark:${key}`, values: fromStart(t!.values), role: 'text',
+        id: `spark:${key}`, values: fromStart(t!.values), role: p.threshold == null ? 'text' : 'success',
         threshold: p.threshold ?? undefined,
+        // Normal under 80% of the line, a warning from there, an error past it: the colour says how close the run got.
+        zones: p.threshold == null ? undefined : [{ from: p.threshold * WARN_AT, role: 'warning' }, { from: p.threshold, role: 'danger' }],
         alt: `${p.label} over the last ${plural(t!.values.length, 'run')}`, width: look.narrow ? 56 : 96, height: 24,
       })}</k.Box>}
     </k.Box>
