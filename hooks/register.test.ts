@@ -899,7 +899,7 @@ test('on the desktop an environment group is a name and chips: × takes one out,
   const doc = { ...EDITABLE, environments: { Production: ['Production', 'Canary'] },
     repos: [{ ...EDITABLE.repos[0], queries: [...EDITABLE.repos[0]!.queries, { ...EDITABLE.repos[0]!.queries[0], env: 'Shadow' }] }] }
   const { ui, seen } = await mounted($, on, RESULT, CONFIG, doc)
-  expect(await ui.find({ key: 'chip-button:env-chips:0:Canary', text: 'Canary' })).toBeDefined()
+  expect(await ui.find({ key: 'chip:env-chips:0:Canary', text: /Canary/ })).toBeDefined()
   await ui.press({ key: 'chip-button:env-chips:0:Canary' })
   expect(saved(seen).environments).toEqual({ Production: ['Production'] })
   // Canary is in no group and no query any more, so only the queries' Shadow is left to add.
