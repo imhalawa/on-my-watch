@@ -462,7 +462,7 @@ test('in the terminal a pull request\'s title opens it on press; its author is p
 test('the terminal draws the last runs as block characters', async ($, on) => {
   await mounted($, on)
   const terminal = await $.ui.mount({ ...PANE, surface: 'terminal' } as any)
-  expect(await terminal.find({ key: ROW('Error logs'), text: /[▁▂▃▄▅▆▇█]{2}/ })).toBeDefined()
+  expect(await terminal.find({ key: ROW('Error logs'), text: /[▁▂▃▄▅▆▇█]{3}/ })).toBeDefined()
 })
 test('investigate in the current session sends the problem to Claude', async ($, on) => {
   const { ui, seen } = await mounted($, on, RESULT, PANE, { investigate: { session: 'current' } })
