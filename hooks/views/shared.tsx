@@ -39,3 +39,16 @@ export function refreshLine(k: Kit, part: Part | 'all', busy: Part | 'all' | nul
   }
   return k.Action({ id: part === 'all' ? 'refresh' : `refresh:${part}`, label: 'Refresh', icon: 'refresh', letter: 'refresh', onPress: onRefresh })
 }
+
+// A 1px horizontal rule the width of its parent: a wide drawing clipped by a 1px-high box. Veneer's Divider is vertical.
+// shortcut: the 4000px drawing caps the width; ask Veneer for a horizontal Divider.
+export function rule(k: Kit, id: string) {
+  const { ink, size } = k.tokens
+  // The terminal draws no shapes: a line of box characters, cut at its width.
+  if (!k.can.draw) return <k.Text key={`rule:${id}`} dimColor wrap="truncate-end">{'─'.repeat(200)}</k.Text>
+  return (
+    <k.Box key={`rule:${id}`} flexShrink={0} height={1 / 18} overflow="hidden" marginTop={0.5}>
+      <k.Svg source={`<svg xmlns="http://www.w3.org/2000/svg" width="4000" height="1"><rect width="4000" height="${size.rule}" fill="${ink.borderStrong}"/></svg>`} alt="" width={4000} height={1} />
+    </k.Box>
+  )
+}

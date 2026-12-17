@@ -3,7 +3,7 @@
 import type { Kit } from '../kit'
 import type { Part, Problem, Result } from '../../types'
 import { ROLE_OF, charted, entryKey, fromStart, nameOf, plural, refreshed, sinceText, spanText, time, toneOfRank, when } from './format'
-import { type Opt, pausedNote, pickMenu, refreshLine, serviceCount } from './shared'
+import { type Opt, pausedNote, pickMenu, refreshLine, rule, serviceCount } from './shared'
 
 export type WatchProps = {
   /** The run to draw, already narrowed by the filters. */
@@ -147,13 +147,14 @@ export function WatchView(k: Kit, p: WatchProps) {
 
       {/* Nothing crossed a line: say so in the middle of where the cards would be. */}
       {r.checkedAt && r.status !== 'failed' && cards.length === 0 && k.Notice({ id: 'clear', tone: 'success', title: 'All clear', text: 'No query crossed its alert line' })}
-      {cards.map(list => {
+      {cards.map((list, i) => {
         const first = list[0]!
         const id = `card:${first.name}@${first.env}`
         // A card: name and environment under its most urgent priority, then one row per query over its line.
         // No outline: the title row and the whitespace above it set a card apart.
         return (
-          <Box key={id} flexDirection="column" marginTop={0.5}>
+          <Box key={id} flexDirection="column">
+            {i > 0 && rule(k, id)}
             <Box key={`head:${id}`} flexDirection="row" alignItems="center" columnGap={2}>
               <Box key={`title:${id}`} flexGrow={1} minWidth={0}><Text bold>{first.name}</Text></Box>
               <Box key={`card-tags:${id}`} flexDirection="row" columnGap={2} alignItems="center" flexShrink={0}>
