@@ -1,7 +1,8 @@
 import { scopeOf } from '../../hover-scope'
 import { Hoverable } from '../../primitives/hoverable'
 import { Shape } from '../../primitives/shape'
-import { nameTail, refLink } from '../../shared/tree-name'
+import { rule } from '../../shared/rule'
+import { nameTail, refInline } from '../../shared/tree-name'
 import type { Surface } from '../../surface'
 import type { TreeRowProps } from './types'
 
@@ -112,12 +113,13 @@ export function desktop(k: Surface, p: TreeRowProps) {
         </k.Box>}
         {p.leading && <k.Box key={`leading:${p.id}`} height={ROW} flexShrink={0} alignItems="center">{p.leading}</k.Box>}
       </k.Box>
-      {p.ref && padded(k, `ref:${p.id}`, refLink(k, p), { flexShrink: 0 })}
       <k.Box key={`name:${p.id}`} flexShrink={1} flexGrow={inline ? 0 : 1} minWidth={0}>
         {(() => {
           const label = (
             <k.Box key={`label:${p.id}`} flexDirection="row" flexWrap="wrap" alignItems="center" columnGap={space.gap}>
-              <k.Text color={p.selected ? color.accent : undefined}>{p.name}</k.Text>
+              {p.ref
+                ? <k.Text>{refInline(k, p)}{' '}<k.Text color={p.selected ? color.accent : undefined}>{p.name}</k.Text></k.Text>
+                : <k.Text color={p.selected ? color.accent : undefined}>{p.name}</k.Text>}
               {nameTail(k, p)}
             </k.Box>
           )
@@ -144,12 +146,7 @@ export function desktop(k: Surface, p: TreeRowProps) {
       {p.detail && !inline && (
         <k.Box key={`detail-end:${p.id}`} height={PAD} flexShrink={0} />
       )}
-      {base && (
-        // The row's width, as high as its 1px drawing (a Box height is in cells, not px): a clipped line, so it spans whatever the pane is. The next row's trunk starts at its top edge, directly under this one.
-        <k.Box key={`base:${p.id}`} flexDirection="column" flexShrink={0} minWidth={0} overflow="hidden">
-          <k.Svg source={`<svg xmlns="http://www.w3.org/2000/svg" width="${k.tokens.size.guide}" height="1"><path d="M0 0.5H${k.tokens.size.guide}" stroke="${k.tokens.ink.muted}" stroke-width="${k.tokens.size.rule}" fill="none" shape-rendering="crispEdges"/></svg>`} alt="" width={k.tokens.size.guide} height={1} />
-        </k.Box>
-      )}
+      {base && rule(k, `base:${p.id}`, k.tokens.ink.muted)}
     </k.Box>
   )
 }

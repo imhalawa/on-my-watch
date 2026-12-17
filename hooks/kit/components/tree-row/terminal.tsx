@@ -1,7 +1,7 @@
 import { scopeOf } from '../../hover-scope'
 import { Cell } from '../../primitives/cell'
 import { Hoverable } from '../../primitives/hoverable'
-import { nameTail, refLink } from '../../shared/tree-name'
+import { nameTail, refButton, refInline } from '../../shared/tree-name'
 import type { Surface } from '../../surface'
 import type { TreeRowProps } from './types'
 
@@ -35,7 +35,7 @@ export function terminal(k: Surface, p: TreeRowProps) {
           : p.depth === 0 && <k.Box key={`indent:${p.id}`} width={space.indent} flexShrink={0} />}
         {p.leading}
       </k.Box>
-      {refLink(k, p)}
+      {refButton(k, p) || refInline(k, p)}
       {Cell(k, {
         id: `name:${p.id}`, clip: true,
         children: p.onSelect
@@ -55,9 +55,9 @@ export function terminal(k: Surface, p: TreeRowProps) {
         </k.Box>
       )}
       {p.base && p.depth === 0 && (
-        // `┬` where the first child's `├─` or `└─` leaves it, in the column the root's own trunk uses.
+        // `┬` where the first child's `├─` or `└─` leaves it, in the column the root's own trunk uses. A root with no chevron is always open; a closed chevron has no children shown, so a plain line.
         <k.Box key={`base:${p.id}`} height={1} overflow="hidden" flexShrink={0}>
-          <k.Text color={color.muted} wrap="wrap">{`${p.chevron?.open ? '┬' : '─'}${'─'.repeat(300)}`}</k.Text>
+          <k.Text color={color.muted} wrap="wrap">{`${p.chevron && !p.chevron.open ? '─' : '┬'}${'─'.repeat(300)}`}</k.Text>
         </k.Box>
       )}
     </k.Box>
