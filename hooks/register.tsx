@@ -7,7 +7,6 @@ import { RANKS, ROLE_OF, charted, day, entryKey, fromStart, nameOf, plural, prio
 import { PAGE, refreshLine } from './views/shared'
 import { PrsView, SPANS, STATES } from './views/prs'
 import { HistoryView } from './views/history'
-import { PressLab } from './views/press-lab'
 import { VIEW_TOKENS } from './views/tokens'
 import { WatchView } from './views/watch'
 
@@ -881,8 +880,7 @@ export const register: Register = on => {
       const pages = Math.max(1, Math.ceil(all.length / PAGE))
       const page = Math.min(await read($, historyPage), pages)
       const past = all.slice((page - 1) * PAGE, page * PAGE)
-      // TEMPORARY: the press-target lab, above History, to try six press targets on the real host. Remove after the test.
-      return <Box flexDirection="column" rowGap={1}>{PressLab(k)}{HistoryView(k, { runs: past, page, pages, columns: (e.props as { bodyColumns?: number }).bodyColumns, on: { select: id => openRun($, id), page: n => update($, historyPage, () => n), back: () => update($, watchView, () => 'latest') } })}</Box>
+      return HistoryView(k, { runs: past, page, pages, columns: (e.props as { bodyColumns?: number }).bodyColumns, on: { select: id => openRun($, id), page: n => update($, historyPage, () => n), back: () => update($, watchView, () => 'latest') } })
     }
 
     const stored = view === 'archived' ? ((await read($, archived)) ?? latestRun) : latestRun
