@@ -34,10 +34,6 @@ export function pausedNote(k: Kit, pausedAt: string | null | undefined) {
 
 // The engine's Button has no disabled state: while its part runs, a plain line takes its place.
 export function refreshLine(k: Kit, part: Part | 'all', busy: Part | 'all' | null, since: string | null, onRefresh: () => unknown) {
-  // The refresh icon, muted and not pressable, says it is running; no words, no motion.
-  if (busy === part) {
-    return <k.Box key={part === 'all' ? 'refreshing' : `refreshing:${part}`} flexShrink={0}>{k.Icon({ id: part === 'all' ? 'refreshing-icon' : `refreshing-icon:${part}`, name: 'refresh', role: 'muted', alt: 'Refreshing', glyph: '…' })}</k.Box>
-  }
   return k.Action({ id: part === 'all' ? 'refresh' : `refresh:${part}`, label: 'Refresh', icon: 'refresh', role: 'info', letter: 'refresh', onPress: onRefresh })
 }
 

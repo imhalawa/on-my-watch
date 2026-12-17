@@ -44,6 +44,8 @@ const NAME_CELLS = 28
 // Medium has room for one line too, with a shorter name column.
 const MEDIUM_NAME_CELLS = 20
 const INLINE_COLUMNS = 72
+// The four pickers share the header's line only from here; below it the three filters take a row of their own.
+const HEADER_COLUMNS = 96
 const ALERT_CELLS = 6
 // An environment such as `Legacy production` is about 16 characters: a medium row keeps room for it.
 const MEDIUM_ENV_CELLS = 12
@@ -54,9 +56,15 @@ const TIGHT_COLUMNS = 32
 // Where an open menu starts, in cells from the pane's top left: under its trigger. With the four pickers on one row they sit
 // side by side; below that the window is on the first row and the filters on their own row.
 const MENU_AT: Record<string, { top: number; left: number }> = { window: { top: 3, left: 13 }, priorities: { top: 3, left: 29 }, names: { top: 3, left: 44 }, envs: { top: 3, left: 58 } }
-const menuAt = (id: string, inline: boolean, tight: boolean) => {
+// The cells the value's link takes at the start of a row's name column.
+const REF_CELLS = 5
+const SLOT_CELLS: Record<string, number> = { priorities: 11, names: 12, envs: 9 }
+const SLOT_LEFT: Record<string, number> = { priorities: 0, names: 12, envs: 25 }
+const menuAt = (id: string, inline: boolean, tight: boolean, narrow: boolean) => {
   const at = MENU_AT[id] ?? { top: 3, left: 0 }
   if (inline) return at
+  // Medium: the filters sit in slots of fixed width, so a menu opens under its own trigger. Narrower they wrap and the menus open at the left edge.
+  if (!narrow) return { top: id === 'window' ? 3 : 6, left: id === 'window' ? 13 : 1 + (SLOT_LEFT[id] ?? 0) }
   return { top: id === 'window' ? 3 : tight ? (id === 'envs' ? 11 : 8.5) : 6, left: 0 }
 }
 // Cells a row's detail loses to the card's padding and the type icon beside it.
@@ -71,7 +79,7 @@ const gap = (k: Kit, id: string) => <k.Box key={`gap:${id}`} height={0.5} flexSh
 
 // One query over its line: its priority, the value as a link to Datadog, its label and alert line; under it what it
 // reads, the chart, since when and up or down; the bell and Investigate at the end.
-export function queryRow(k: Kit, card: string, p: Problem, look: { narrow: boolean; wide: boolean; inline: boolean; tight: boolean; off: boolean; columns: number; same?: { alert: string; since: string }; slots?: { trend: boolean; alert: boolean; since: boolean } }, on: WatchProps['on']) {
+export function queryRow(k: Kit, card: string, p: Problem, look: { narrow: boolean; wide: boolean; inline: boolean; tight: boolean; off: boolean; columns: number; same?: { alert: string; since: string }; slots?: { trend: boolean; alert: boolean; since: boolean }; fit?: { name: number; env: number }; allNew?: boolean }, on: WatchProps['on']) {
   const { color } = k.tokens
   const key = `${card}:${p.label}@${p.env}`
   const t = p.trend
@@ -84,11 +92,11 @@ export function queryRow(k: Kit, card: string, p: Problem, look: { narrow: boole
   const since = sinceText(p) === look.same?.since ? '' : sinceText(p)
   // The environment first, in a column of its own width, so it lines up down every card.
   const bars = <k.Box key={`level:${key}`} flexShrink={0}>{level(k, `level:${key}`, p.priority, `${nameOf(p)} priority`)}</k.Box>
-  const envCell = <k.Box key={`env:${key}`} width={look.wide ? ENV_CELLS : flowing ? undefined : MEDIUM_ENV_CELLS} flexShrink={flowing ? 1 : 0} minWidth={0}><k.Text dimColor wrap="truncate-end">{p.env}</k.Text></k.Box>
+  const envCell = <k.Box key={`env:${key}`} width={flowing ? undefined : look.fit?.env ?? (look.wide ? ENV_CELLS : MEDIUM_ENV_CELLS)} flexShrink={flowing ? 1 : 0} minWidth={0}><k.Text dimColor wrap="truncate-end">{p.env}</k.Text></k.Box>
   // One slot for the chart or `new`, so the words after it start at the same x on every row.
   const trend = (
     <k.Box key={`trend:${key}`} width={flowing ? undefined : look.wide ? TREND_CELLS : MEDIUM_TREND_CELLS} flexShrink={0} flexDirection="row" alignItems="center">
-      {t?.isNew && k.Tag({ id: `new:${key}`, text: 'new', tone: 'muted', emphasis: 'plain' })}
+      {t?.isNew && !look.allNew && k.Tag({ id: `new:${key}`, text: 'new', tone: 'muted', emphasis: 'plain' })}
       {/* On a panel and 24px tall, so a small rise still reads against the threshold line. */}
       {charted(p) && <k.Box key={`chart:${key}`} flexShrink={0} backgroundColor={color.panel}>{k.Sparkline({
         id: `spark:${key}`, values: fromStart(t!.values), role: p.threshold == null ? 'text' : 'success',
@@ -136,7 +144,7 @@ export function queryRow(k: Kit, card: string, p: Problem, look: { narrow: boole
     ref: { text: p.value, role: 'info', href: p.link, onOpen: on.open },
     // Wide: one line, with a fixed name column so the environment, chart and since start at the same x on every row.
     // Medium and narrow: the detail goes under the name, where it can't be cut or push the name into a wrap.
-    detail, detailPlacement: look.inline ? 'inline' : 'below', nameWidth: look.wide ? NAME_CELLS : look.inline ? MEDIUM_NAME_CELLS : undefined,
+    detail, detailPlacement: look.inline ? 'inline' : 'below', nameWidth: look.inline ? look.fit?.name ?? (look.wide ? NAME_CELLS : MEDIUM_NAME_CELLS) : undefined,
     // The value is what the owner scans for: a column of its own width, in the text colour, bold.
     // In a side pane the detail starts at the row's left edge and no chevron slot is kept: every pixel goes to the information.
     compact: true, detailAlign: 'start', reserve: { chevron: false, meta: false },
@@ -157,12 +165,13 @@ export function WatchView(k: Kit, p: WatchProps) {
   // Wide rows also say since when and what they read; below that the label keeps the room.
   const wide = k.breakpoint === 'wide'
   const inline = wide || (!narrow && (p.columns ?? k.columns) >= INLINE_COLUMNS)
+  const headInline = (p.columns ?? k.columns) >= HEADER_COLUMNS
   // The host has no z-index and paints in tree order, so an open menu is drawn last, at the root's end, where its trigger is.
   const menus = new Map<string, unknown>()
   const picker = (id: string, letter: string, options: Opt[], value: string) => {
-    const d = k.Dropdown({ id, value, options, open: p.open === id, letter, at: menuAt(id, inline, tight), onToggle: () => on.menu(id), onPick: (v: string) => on.pick(id, v) })
+    const d = k.Dropdown({ id, value, options, open: p.open === id, letter, at: menuAt(id, headInline, tight, narrow), onToggle: () => on.menu(id), onPick: (v: string) => on.pick(id, v) })
     menus.set(id, d.menu)
-    return <Box key={`menu:${id}`} position="relative" flexShrink={0}>{d.trigger}</Box>
+    return <Box key={`menu:${id}`} position="relative" flexShrink={0} width={!headInline && !narrow ? SLOT_CELLS[id] : undefined}>{d.trigger}</Box>
   }
   const refresh = (part: Part | 'all') => refreshLine(k, part, p.busy, p.since, () => on.refresh(part))
   const back = k.Action({ id: 'back', label: '← Latest', letter: 'back', onPress: on.back })
@@ -180,13 +189,21 @@ export function WatchView(k: Kit, p: WatchProps) {
     return top && top[1] > 1 ? top[0] : ''
   }
   const same = { alert: shared(q => q.alert ?? ''), since: shared(sinceText) }
+  // Every query new, as after a reset: said once under the header, not as a tag on each row.
+  const allNew = r.problems.length > 1 && r.problems.every(q => q.trend?.isNew)
   const alertOf = (q: Problem) => (q.alert === same.alert ? '' : q.alert ?? '')
   const slots = {
-    trend: r.problems.some(q => charted(q) || q.trend?.isNew),
+    trend: r.problems.some(q => charted(q) || (q.trend?.isNew && !allNew)),
     alert: r.problems.some(q => alertOf(q) || (q.raw != null && q.trend?.previous != null && !charted(q))),
     since: r.problems.some(q => sinceText(q) && sinceText(q) !== same.since),
   }
-  const sameNote = [same.alert, same.since].filter(Boolean).join('  ')
+  // Columns as wide as the longest label and environment this run has, not the most any could have: the room goes to the rest.
+  const longest = (of: (q: Problem) => string) => Math.max(0, ...r.problems.map(q => of(q).length))
+  const fit = {
+    name: Math.min(wide ? NAME_CELLS : MEDIUM_NAME_CELLS, Math.max(12, longest(q => q.label) + 1 + REF_CELLS)),
+    env: Math.min(slots.trend || slots.since ? (wide ? ENV_CELLS : MEDIUM_ENV_CELLS) : 22, Math.max(8, longest(q => q.env) + 1)),
+  }
+  const sameNote = [same.alert, same.since, allNew ? 'all new' : ''].filter(Boolean).join('  ')
   cards.sort((a, b) => rank(a[0]!) - rank(b[0]!) || a[0]!.name.localeCompare(b[0]!.name))
 
   return (
@@ -212,7 +229,7 @@ export function WatchView(k: Kit, p: WatchProps) {
           // Line one: what the last check found, History and Refresh; line two: what to show and check.
           <Box key="watch" flexDirection="column">
             <Box key="header" flexDirection="row" flexWrap="wrap" justifyContent="space-between" alignItems="center" columnGap={2} rowGap={1} paddingX={1}>
-              <Box flexDirection="row" flexShrink={1} minWidth={0} columnGap={1} rowGap={1} alignItems="center" flexWrap={inline ? undefined : 'wrap'}>
+              <Box flexDirection="row" flexShrink={1} minWidth={0} columnGap={1} rowGap={1} alignItems="center" flexWrap={headInline ? undefined : 'wrap'}>
                 {!r.checkedAt
                   ? <Text dimColor>not checked yet</Text>
                   : r.status === 'failed'
@@ -231,7 +248,7 @@ export function WatchView(k: Kit, p: WatchProps) {
                       : <Text dimColor>{r.problems.length ? 'Nothing urgent' : 'Checked'}</Text>}
                 {picker('window', 'window', p.windows, p.window)}
                 {/* Wide, all four pickers fit one row; narrower, the three filters take a row of their own. */}
-                {inline && <>{picker('priorities', 'priorities', p.priorities, p.priority)}{picker('names', 'names', p.names, p.name)}{picker('envs', 'envs', p.envs, p.env)}</>}
+                {headInline && <>{picker('priorities', 'priorities', p.priorities, p.priority)}{picker('names', 'names', p.names, p.name)}{picker('envs', 'envs', p.envs, p.env)}</>}
                 {r.checkedAt && wide && <Text key="checked" dimColor>{refreshed(r.checkedAt)}</Text>}
               </Box>
               <Box flexDirection="row" columnGap={1} alignItems="center" flexShrink={0} flexGrow={1} justifyContent={wide ? 'flex-end' : 'space-between'}>
@@ -244,7 +261,7 @@ export function WatchView(k: Kit, p: WatchProps) {
                 </Box>
               </Box>
             </Box>
-            {!inline && <>
+            {!headInline && <>
               {gap(k, 'filters')}
               <Box key="filters" flexDirection="row" flexWrap="wrap" columnGap={1} rowGap={1} alignItems="center" paddingX={1}>
                 {picker('priorities', 'priorities', p.priorities, p.priority)}
@@ -281,7 +298,7 @@ export function WatchView(k: Kit, p: WatchProps) {
                     <Box key={`slot:${id}:${service}:${q.label}@${q.env}`} flexDirection="column">
                       {gap(k, `row-gap:${id}:${service}:${q.label}@${q.env}`)}
                       {at > 0 && <>{k.Divider({ id: `row-rule:${id}:${service}:${q.label}@${q.env}`, direction: 'horizontal', variant: 'dashed', tone: 'strong' })}{gap(k, `row-rule-gap:${id}:${service}:${q.label}@${q.env}`)}</>}
-                      {queryRow(k, `${id}:${service}`, q, { narrow, wide, inline, tight, columns: p.columns ?? k.columns, off: p.quiet.includes(entryKey(q)), same, slots }, on)}
+                      {queryRow(k, `${id}:${service}`, q, { narrow, wide, inline, tight, columns: p.columns ?? k.columns, off: p.quiet.includes(entryKey(q)), same, slots, fit, allNew }, on)}
                     </Box>
                   ))}
                 </Box>

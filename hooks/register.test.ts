@@ -841,14 +841,15 @@ test('while a part refreshes, its button gives way to a plain line saying since 
   const ui = await $.ui.mount(PRS)
   const pressing = ui.press({ key: 'refresh:pull_requests' })
   await new Promise(resolve => setTimeout(resolve, 20))
-  expect(await ui.find({ key: 'refresh:pull_requests' })).toBeUndefined()
-  expect(await ui.find({ key: 'refreshing:pull_requests' })).toBeDefined()
+  // The button stays while it runs: the host draws its own loader on it.
+  expect(await ui.find({ key: 'refresh:pull_requests' })).toBeDefined()
+  expect(await ui.find({ key: 'refreshing:pull_requests' })).toBeUndefined()
   finish()
   await pressing
   expect(await ui.find({ key: 'refresh:pull_requests' })).toBeDefined()
 })
 
-test('a reload during a refresh brings the Refresh button back', async ($, on) => {
+test('a reload during a refresh leaves the Refresh button drawn', async ($, on) => {
   on('session.start', async (_: any, e: any) => ({ cwd: e.cwd }))
   on('session.attach', async (_: any, e: any) => ({ clientId: e.clientId }))
   on('session.surfaces', async () => ({ value: [] }))
@@ -865,7 +866,6 @@ test('a reload during a refresh brings the Refresh button back', async ($, on) =
   const ui = await $.ui.mount(PRS)
   void ui.press({ key: 'refresh:pull_requests' })
   await new Promise(resolve => setTimeout(resolve, 20))
-  expect(await ui.find({ key: 'refresh:pull_requests' })).toBeUndefined()
   await $.session.start({ cwd: '/tmp' } as any)
   expect(await ui.find({ key: 'refresh:pull_requests' })).toBeDefined()
 })
