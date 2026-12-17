@@ -71,7 +71,7 @@ const gap = (k: Kit, id: string) => <k.Box key={`gap:${id}`} height={0.5} flexSh
 
 // One query over its line: its priority, the value as a link to Datadog, its label and alert line; under it what it
 // reads, the chart, since when and up or down; the bell and Investigate at the end.
-export function queryRow(k: Kit, card: string, p: Problem, look: { narrow: boolean; wide: boolean; inline: boolean; tight: boolean; off: boolean; columns: number }, on: WatchProps['on']) {
+export function queryRow(k: Kit, card: string, p: Problem, look: { narrow: boolean; wide: boolean; inline: boolean; tight: boolean; off: boolean; columns: number; same?: { alert: string; since: string } }, on: WatchProps['on']) {
   const { color } = k.tokens
   const key = `${card}:${p.label}@${p.env}`
   const t = p.trend
@@ -81,7 +81,7 @@ export function queryRow(k: Kit, card: string, p: Problem, look: { narrow: boole
   // Flat is said too: no arrow would read as no data.
   const moved = p.raw == null || t?.previous == null ? null
     : p.raw > t.previous ? ['↑', color.text] as const : p.raw < t.previous ? ['↓', color.success] as const : ['→', color.muted] as const
-  const since = sinceText(p)
+  const since = sinceText(p) === look.same?.since ? '' : sinceText(p)
   // The environment first, in a column of its own width, so it lines up down every card.
   const bars = <k.Box key={`level:${key}`} flexShrink={0}>{level(k, `level:${key}`, p.priority, `${nameOf(p)} priority`)}</k.Box>
   const envCell = <k.Box key={`env:${key}`} width={look.wide ? ENV_CELLS : flowing ? undefined : MEDIUM_ENV_CELLS} flexShrink={flowing ? 1 : 0} minWidth={0}><k.Text dimColor wrap="truncate-end">{p.env}</k.Text></k.Box>
@@ -102,7 +102,7 @@ export function queryRow(k: Kit, card: string, p: Problem, look: { narrow: boole
     </k.Box>
   )
   // The dashed line in the chart is the threshold; its words sit right after it.
-  const over = <k.Box key={`alert:${key}`} flexShrink={look.tight ? 1 : 0} minWidth={0}><k.Text dimColor wrap="truncate-end">{p.alert}</k.Text></k.Box>
+  const over = <k.Box key={`alert:${key}`} flexShrink={look.tight ? 1 : 0} minWidth={0}><k.Text dimColor wrap="truncate-end">{p.alert === look.same?.alert ? '' : p.alert}</k.Text></k.Box>
   const sinceSlot = <k.Box key={`since-slot:${key}`} width={flowing ? undefined : look.wide ? SINCE_CELLS : MEDIUM_SINCE_CELLS} flexShrink={look.tight ? 1 : 0}>{since && <k.Text key={`since:${key}`} dimColor wrap="truncate-end">{since}</k.Text>}</k.Box>
   const arrow = moved && !charted(p) && <k.Text key={`moved:${key}`} color={moved[1]}>{moved[0]}</k.Text>
   const bell = p.notify === false
@@ -170,6 +170,15 @@ export function WatchView(k: Kit, p: WatchProps) {
   const rank = (q: Problem) => (q.priority == null ? Number.MAX_SAFE_INTEGER : q.priority)
   const cards: Problem[][] = [...r.problems.reduce((all, q) => all.set(q.name, [...(all.get(q.name) ?? []), q]), new Map<string, Problem[]>()).values()]
     .map(list => [...list].sort((a, b) => rank(a) - rank(b) || a.env.localeCompare(b.env) || a.label.localeCompare(b.label)))
+  // What every row says is said once, under the header, instead of on each row: a value shared by more than one row.
+  const shared = (of: (q: Problem) => string) => {
+    const seen = new Map<string, number>()
+    for (const q of r.problems) if (of(q)) seen.set(of(q), (seen.get(of(q)) ?? 0) + 1)
+    const [top] = [...seen.entries()].sort((a, b) => b[1] - a[1])
+    return top && top[1] > 1 ? top[0] : ''
+  }
+  const same = { alert: shared(q => q.alert ?? ''), since: shared(sinceText) }
+  const sameNote = [same.alert, same.since].filter(Boolean).join('  ')
   cards.sort((a, b) => rank(a[0]!) - rank(b[0]!) || a[0]!.name.localeCompare(b[0]!.name))
 
   return (
@@ -238,6 +247,7 @@ export function WatchView(k: Kit, p: WatchProps) {
           </Box>
         )}
 
+      {sameNote && <Box key="same" paddingX={1}><Text dimColor wrap="truncate-end">{sameNote}</Text></Box>}
       {gap(k, 'cards')}
       {/* Nothing crossed a line: say so in the middle of where the cards would be. */}
       {r.checkedAt && r.status !== 'failed' && cards.length === 0 && k.Notice({ id: 'clear', tone: 'success', title: 'All clear', text: 'No query crossed its alert line' })}
@@ -263,7 +273,7 @@ export function WatchView(k: Kit, p: WatchProps) {
                     <Box key={`slot:${id}:${service}:${q.label}@${q.env}`} flexDirection="column">
                       {gap(k, `row-gap:${id}:${service}:${q.label}@${q.env}`)}
                       {at > 0 && <>{k.Divider({ id: `row-rule:${id}:${service}:${q.label}@${q.env}`, direction: 'horizontal', variant: 'dashed', tone: 'strong' })}{gap(k, `row-rule-gap:${id}:${service}:${q.label}@${q.env}`)}</>}
-                      {queryRow(k, `${id}:${service}`, q, { narrow, wide, inline, tight, columns: p.columns ?? k.columns, off: p.quiet.includes(entryKey(q)) }, on)}
+                      {queryRow(k, `${id}:${service}`, q, { narrow, wide, inline, tight, columns: p.columns ?? k.columns, off: p.quiet.includes(entryKey(q)), same }, on)}
                     </Box>
                   ))}
                 </Box>
