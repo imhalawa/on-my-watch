@@ -350,7 +350,8 @@ test('a row shows since when it is over its line; a new one says new', async ($,
   expect(await ui.find({ key: ROW('Slow requests'), text: /new/ })).toBeDefined()
 })
 const at = (bodyColumns: number) => ({ ...PANE, props: { ...PANE.props, bodyColumns } }) as any
-const svgAlts = (node: any): string[] => node.type === 'Svg' ? [node.props.alt] : (node.children ?? []).flatMap((c: any) => (typeof c === 'string' ? [] : svgAlts(c)))
+// A control's name: an icon's alt, or the label of the Button around it (the host's press target carries the name).
+const svgAlts = (node: any): string[] => [...(node.type === 'Svg' ? [node.props.alt] : node.type === 'Button' && node.props.label ? [node.props.label] : []), ...(node.children ?? []).flatMap((c: any) => (typeof c === 'string' ? [] : svgAlts(c)))]
 const textOf = (node: any): string => (typeof node === 'string' ? node : (node.children ?? []).map(textOf).join(''))
 
 const ROW = (label: string, card = 'API', service = 'Checkout', env = 'Production') => `q:card:${card}:${service}:${label}@${env}`
@@ -595,7 +596,7 @@ test('a pull request says who it waits on, how big it is, how long it has been i
 
 test("a pull request's number opens it as a GitHub link button; its title is plain", async ($, on) => {
   const { ui } = await mounted($, on, RESULT, PRS)
-  expect(await ui.find({ key: 'press:ref:pr:acme/checkout-api#12' })).toBeDefined()
+  expect(await ui.find({ key: 'ref:pr:acme/checkout-api#12' })).toBeDefined()
   expect(await ui.find({ type: 'Link', text: /Retry failed orders/ })).toBeUndefined()
 })
 
