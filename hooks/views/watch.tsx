@@ -1,6 +1,7 @@
 // The Watch pane's latest run: a header, the filters, one card per name and environment. A function of the kit and
 // plain data, so the pane and Veneer's Storybook draw the same thing.
 import type { Kit } from '../kit'
+import { px } from './shared'
 import type { Part, Problem, Result } from '../../types'
 import { RANKS, ROLE_OF, charted, entryKey, fromStart, nameOf, plural, refreshed, sinceText, spanText, time, toneOfRank, when } from './format'
 import { type Opt, dismiss, level, pausedNote, refreshLine, serviceCount } from './shared'
@@ -76,7 +77,7 @@ const MEDIUM_TREND_CELLS = 10
 const MEDIUM_SINCE_CELLS = 10
 
 // Space between two blocks, a Box height since the host rounds fractional padding down: half a line, 9px to 10px.
-const gap = (k: Kit, id: string) => <k.Box key={`gap:${id}`} height={0.5} flexShrink={0} />
+const gap = (k: Kit, id: string) => px(k, `gap:${id}`, 9)
 
 // One query over its line: its priority, the value as a link to Datadog, its label and alert line; under it what it
 // reads, the chart, since when and up or down; the bell and Investigate at the end.
@@ -130,7 +131,7 @@ export function queryRow(k: Kit, card: string, p: Problem, look: { narrow: boole
         <k.Box flexDirection="row" columnGap={1} alignItems="center" flexShrink={1} minWidth={0}>{bars}{envCell}</k.Box>
         {look.tight ? actions : trend}
       </k.Box>
-      <k.Box key={`detail-mid:${key}`} height={0.25} flexShrink={0} />
+      {px(k, `detail-mid:${key}`, 5)}
       <k.Box flexDirection="row" flexWrap="wrap" columnGap={1} alignItems="center">{look.tight && trend}{overArrow}{sinceSlot}</k.Box>
     </k.Box>
   ) : (
@@ -284,9 +285,9 @@ export function WatchView(k: Kit, p: WatchProps) {
           <Box key={id} flexDirection="column">
             {i > 0 && gap(k, `above:${id}`)}
             <Box key={`band:${id}`} flexDirection="column" backgroundColor={color.panel}>
-              <Box key={`band-top:${id}`} height={0.25} flexShrink={0} />
+              {px(k, `band-top:${id}`, 5)}
               <Box key={`title-pad:${id}`} paddingX={1}><Text key={`title:${id}`} bold>{first.name}</Text></Box>
-              <Box key={`band-bottom:${id}`} height={0.25} flexShrink={0} />
+              {px(k, `band-bottom:${id}`, 5)}
             </Box>
             <Box key={`inner:${id}`} flexDirection="column" paddingX={1}>
               {/* A service heading only where the card has several: with one it repeats the card's name. */}

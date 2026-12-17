@@ -1,5 +1,6 @@
 // The Pull requests pane: the pull requests of the span, grouped by whom they wait on. A function of the kit and plain data.
 import type { Kit } from '../kit'
+import { px } from './shared'
 import type { PullRequest, Result, Tone } from '../../types'
 import { ROLE_OF, plural, refreshed } from './format'
 import { PAGE, pager, pausedNote, refreshLine } from './shared'
@@ -169,12 +170,12 @@ export function PrsView(k: Kit, p: PrsProps) {
       <Box key={`group:${repo || 'all'}`} flexDirection="column">
         {grouped && (
           <Box key={`band:${repo}`} flexDirection="column" backgroundColor={color.panel}>
-            <Box key={`band-top:${repo}`} height={0.25} flexShrink={0} />
+            {px(k, `band-top:${repo}`, 5)}
             <Box key={`band-pad:${repo}`} paddingX={1} flexDirection="row" columnGap={1} alignItems="center">
               <Text bold wrap="truncate-end">{repo.split('/').pop()}</Text>
               {k.Tag({ id: `repo:${repo}:count`, text: String(prGroups.groups.find(([x]) => x === repo)?.[1].length ?? l.length), tone: 'muted', emphasis: 'count' })}
             </Box>
-            <Box key={`band-bottom:${repo}`} height={0.25} flexShrink={0} />
+            {px(k, `band-bottom:${repo}`, 5)}
           </Box>
         )}
         <Box key={`rows:${repo}`} flexDirection="column" paddingX={1} rowGap={0.5}>{l.map(row)}</Box>

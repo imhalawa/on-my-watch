@@ -1,5 +1,6 @@
 // The History pane: past runs, newest first, grouped by day. A function of the kit and plain data, like the Watch view.
 import type { Kit } from '../kit'
+import { px } from './shared'
 import { RANKS, ROLE_OF, day, plural, priorityIcon, rankName, time, toneOfRank } from './format'
 import { pager } from './shared'
 
@@ -68,15 +69,15 @@ export function HistoryView(k: Kit, p: HistoryProps) {
         <Box key={`run-block:${run.id}`} flexDirection="column">
           {(i === 0 || day(run.checkedAt) !== day(p.runs[i - 1]!.checkedAt)) && (
             <Box key={`day:${run.checkedAt}`} flexDirection="column" backgroundColor={color.panel} marginTop={i === 0 ? 0.5 : 0.5}>
-              <Box key={`day-top:${run.id}`} height={0.25} flexShrink={0} />
+              {px(k, `day-top:${run.id}`, 5)}
               <Box key={`day-pad:${run.id}`} paddingX={1}><Text bold>{day(run.checkedAt)}</Text></Box>
-              <Box key={`day-bottom:${run.id}`} height={0.25} flexShrink={0} />
+              {px(k, `day-bottom:${run.id}`, 5)}
             </Box>
           )}
           <Box key={`run-pad:${run.id}`} paddingX={1}>{row(run)}</Box>
         </Box>
       ))}
-      <Box key="pager-gap" height={0.5} flexShrink={0} />
+      {px(k, "pager-gap", 9)}
       {pager(k, 'history-page', p.page, p.pages, p.on.page)}
     </Box>
   )
