@@ -49,15 +49,21 @@ const ALERT_CELLS = 6
 const MEDIUM_ENV_CELLS = 12
 const WARN_AT = 0.8
 // The chart below medium, in px: also the width the `new` tag's slot keeps, so the columns after it stay put.
-const CHART_SMALL = 48
+const CHART_SMALL = 50
 const TIGHT_COLUMNS = 32
-// Cells one option of an open menu takes, with its padding and border on top of the rows.
-const MENU_ROW = 1.6
+// Where an open menu starts, in cells from the pane's top left: under its trigger. With the four pickers on one row they sit
+// side by side; below that the window is on the first row and the filters on their own row.
+const MENU_AT: Record<string, { top: number; left: number }> = { window: { top: 3, left: 13 }, priorities: { top: 3, left: 29 }, names: { top: 3, left: 44 }, envs: { top: 3, left: 58 } }
+const menuAt = (id: string, inline: boolean, tight: boolean) => {
+  const at = MENU_AT[id] ?? { top: 3, left: 0 }
+  if (inline) return at
+  return { top: id === 'window' ? 3 : tight ? (id === 'envs' ? 11 : 8.5) : 6, left: 0 }
+}
 // Cells a row's detail loses to the card's padding and the type icon beside it.
-const DETAIL_INSET = 2.3
-const TREND_CELLS = 13
+const DETAIL_INSET = 2.05
+const TREND_CELLS = 21
 const SINCE_CELLS = 11
-const MEDIUM_TREND_CELLS = 10
+const MEDIUM_TREND_CELLS = 13
 const MEDIUM_SINCE_CELLS = 10
 
 // Space between two blocks, a Box height since the host rounds fractional padding down: half a line, 9px to 10px.
@@ -91,7 +97,7 @@ export function queryRow(k: Kit, card: string, p: Problem, look: { narrow: boole
         domain: p.threshold == null ? undefined : [0, Math.max(p.threshold * 1.5, ...t!.values)],
         // Normal under 80% of the line, a warning from there, an error past it: the colour says how close the run got.
         zones: p.threshold == null ? undefined : [{ from: p.threshold * WARN_AT, role: 'warning' }, { from: p.threshold, role: 'danger' }],
-        alt: `${p.label} over the last ${plural(t!.values.length, 'run')}`, width: flowing ? CHART_SMALL : look.wide ? 96 : 72, height: 24,
+        alt: `${p.label} over the last ${plural(t!.values.length, 'run')}`, width: flowing ? CHART_SMALL : look.wide ? 160 : 96, height: 24,
       })}</k.Box>}
     </k.Box>
   )
@@ -149,11 +155,11 @@ export function WatchView(k: Kit, p: WatchProps) {
   // Wide rows also say since when and what they read; below that the label keeps the room.
   const wide = k.breakpoint === 'wide'
   const inline = wide || (!narrow && (p.columns ?? k.columns) >= INLINE_COLUMNS)
-  // An open menu takes room of its own under the header, so nothing drawn after it paints over it (the host has no z-index).
-  const menus = new Map<string, { menu: unknown; rows: number }>()
+  // The host has no z-index and paints in tree order, so an open menu is drawn last, at the root's end, where its trigger is.
+  const menus = new Map<string, unknown>()
   const picker = (id: string, letter: string, options: Opt[], value: string) => {
-    const d = k.Dropdown({ id, value, options, open: p.open === id, letter, at: { top: 0, left: 0 }, onToggle: () => on.menu(id), onPick: (v: string) => on.pick(id, v) })
-    menus.set(id, { menu: d.menu, rows: options.length })
+    const d = k.Dropdown({ id, value, options, open: p.open === id, letter, at: menuAt(id, inline, tight), onToggle: () => on.menu(id), onPick: (v: string) => on.pick(id, v) })
+    menus.set(id, d.menu)
     return <Box key={`menu:${id}`} position="relative" flexShrink={0}>{d.trigger}</Box>
   }
   const refresh = (part: Part | 'all') => refreshLine(k, part, p.busy, p.since, () => on.refresh(part))
@@ -229,9 +235,6 @@ export function WatchView(k: Kit, p: WatchProps) {
                 {picker('envs', 'envs', p.envs, p.env)}
               </Box>
             </>}
-            {menus.has(p.open) && (
-              <Box key="open-menu" position="relative" height={menus.get(p.open)!.rows * MENU_ROW + 1}>{menus.get(p.open)!.menu}</Box>
-            )}
           </Box>
         )}
 
@@ -271,6 +274,7 @@ export function WatchView(k: Kit, p: WatchProps) {
       })}
 
       {r.errors.map(err => <Text key={`error:${err}`} dimColor wrap="truncate-end">{err}</Text>)}
+      {menus.get(p.open)}
     </Box>
   )
 }
