@@ -1,6 +1,7 @@
 // Compositions several panes share: parts of the kit put together, nothing host-specific.
 import type { Kit } from '../kit'
 import type { Part } from '../../types'
+import { reach } from '../kit/shared/press'
 import { ROLE_OF, plural, priorityIcon, rankName, time, toneOfRank } from './format'
 
 export type Opt = { value: string; label: string }
@@ -42,8 +43,9 @@ export function refreshLine(k: Kit, part: Part | 'all', busy: Part | 'all' | nul
 export function dismiss(k: Kit, open: string, close: () => unknown) {
   if (!open) return null
   return (
-    <k.Box key="dismiss" position="absolute" top={0} left={0} right={0} bottom={0}>
-      <k.Button key="dismiss-button" plain fill label="Close menu" onPress={close}><k.Text color="transparent">{' '}</k.Text></k.Button>
+    // The host drops `fill`: a Button is as big as its Text, so a one-space Button covered nothing. The press filler is as big as the box.
+    <k.Box key="dismiss" position="absolute" top={0} left={0} right={0} bottom={0} overflow="hidden">
+      {reach(k, 'dismiss-button', { label: 'Close menu', onPress: close })}
     </k.Box>
   )
 }
