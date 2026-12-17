@@ -995,6 +995,8 @@ export const register: Register = on => {
     // The config's choice names the config's window; the last run's may be another, picked earlier.
     const configured = ((await read($, configDoc)) as any)?.window as string | undefined
     const windows = WINDOWS.map(o => (o.value === '' && configured ? { ...o, label: `Config: ${windowLabel(configured)}` } : o))
+      // Below wide the window shares its line with the counts, so its labels are short.
+      .map(o => (short ? { ...o, label: o.label.replace(/ minutes?$/, ' min').replace(/ hours?$/, ' h') } : o))
 
     return WatchView(k, {
       r, archived: view === 'archived', open, busy, since, pausedAt, columns: (e.props as { bodyColumns?: number }).bodyColumns,
