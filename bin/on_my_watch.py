@@ -306,7 +306,7 @@ def check_config(config, schema=None):
                 walk(item, rule.get('items', {}), f'{path}[{index}]')
 
     walk(config, schema, 'config')
-    # Beyond what JSON Schema says: a query's priority 1, 2 or 3; a repository listed once, and within it a service, env
+    # Beyond what JSON Schema says: a query's priority 1 to 5, Datadog's P1 to P5; a repository listed once, and within it a service, env
     # and label together once.
     repos = config.get('repos') if isinstance(config.get('repos'), list) else []
     for index, repo in enumerate(repos):
@@ -315,8 +315,8 @@ def check_config(config, schema=None):
                 continue
             given, where = query['priority'], f'config.repos[{index}].queries[{at}].priority'
             number = isinstance(given, int) and not isinstance(given, bool)
-            if number and not 1 <= given <= len(PRIORITY_NAMES):
-                found.append(f'{where}: must be 1 (High), 2 (Medium) or 3 (Low)')
+            if number and not 1 <= given <= MAX_PRIORITY:
+                found.append(f'{where}: must be 1 (High), 2 (Medium), 3 (Low), 4 or 5')
     for index, repo in enumerate(repos):
         if not isinstance(repo, dict):
             continue
@@ -329,7 +329,8 @@ def check_config(config, schema=None):
     return found
 
 
-PRIORITY_NAMES = ['High', 'Medium', 'Low']  # priority 1, 2 and 3, the most urgent first
+PRIORITY_NAMES = ['High', 'Medium', 'Low']  # priority 1, 2 and 3, the most urgent first; 4 and 5 are shown as P4 and P5
+MAX_PRIORITY = 5  # Datadog's monitor priorities run P1 to P5
 
 
 def urgency(config, priority):

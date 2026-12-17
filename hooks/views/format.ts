@@ -5,9 +5,15 @@ import type { Problem } from '../../types'
 // A query's priority: 1, 2 or 3, the most urgent first.
 export const PRIORITY_NAMES = ['High', 'Medium', 'Low']
 
-// A priority's tone, by rank: High is danger, Medium warning, Low and none muted.
-const TONE_OF_RANK = ['danger', 'warning', 'muted'] as const
-export const toneOfRank = (rank?: number | null): Tone => (rank != null && rank >= 1 && rank <= 3 ? TONE_OF_RANK[rank - 1]! : 'muted')
+// Datadog's monitor priorities run P1 (highest) to P5 (lowest); the first three have names, P4 and P5 show as `P4`, `P5`.
+export const RANKS = [1, 2, 3, 4, 5] as const
+// A priority's tone, by rank: High is danger, Medium warning, the rest muted. The shape tells them apart, never the colour alone.
+export const toneOfRank = (rank?: number | null): Tone => (rank === 1 ? 'danger' : rank === 2 ? 'warning' : 'muted')
+// A priority's icon, by rank: a different shape for each, none included.
+const ICON_OF_RANK = ['fail', 'warn', 'info', 'target', 'dot'] as const
+export const iconOfRank = (rank?: number | null) => (rank != null && rank >= 1 && rank <= 5 ? ICON_OF_RANK[rank - 1]! : 'point')
+// A priority's word: High, Medium, Low, then P4 and P5; `none` for a query without one.
+export const rankName = (rank?: number | null) => (rank == null ? 'none' : PRIORITY_NAMES[rank - 1] ?? `P${rank}`)
 // The color role a tone's icon takes.
 export const ROLE_OF: Record<Tone, ColorRole> = { danger: 'danger', warning: 'warning', success: 'success', info: 'accent', muted: 'muted' }
 

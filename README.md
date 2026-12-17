@@ -162,7 +162,7 @@ That entry reads `Checkout › API: Production - Errors`. Pull requests show onc
 | `service` | The service the query watches, as you want to see it. The pane groups rows by it. |
 | `label` | What the query watches, such as Errors, Warnings or a name of your own |
 | `env` | The environment the entry shows under. The query itself decides which data it reads. |
-| `priority` | `1` (High, red), `2` (Medium, yellow) or `3` (Low, grey). Cards and rows sort by it. |
+| `priority` | `1` (High, red), `2` (Medium, yellow), `3` (Low, grey), `4` or `5` (grey, shown as P4, P5): Datadog's P1 to P5. Each has its own icon. Cards and rows sort by it. |
 | `source` | `logs`, `traces` or `metrics` |
 | `query` | The full Datadog query, run exactly as written |
 | `alert` | `above`, `below` or both. Every condition given must hold. |
@@ -214,7 +214,7 @@ A query can have its own `investigate` with `prompt`, `problem` or both. Each on
 | `{{checkedAt}}` | `prompt` | When the check ran |
 | `{{from}}`, `{{to}}` | `prompt` | The start and end of the window the check counted |
 | `{{problems}}` | `prompt` | Every problem line, one per line |
-| `{{priority}}` | `problem` | `P1`, `P2` or `P3` |
+| `{{priority}}` | `problem` | `P1` to `P5` |
 | `{{service}}` | `problem` | The query's `service` |
 | `{{label}}` | `problem` | The query's `label` |
 | `{{value}}` | `problem` | The number the check found, such as `666` |

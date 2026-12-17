@@ -1,7 +1,7 @@
 // Compositions several panes share: parts of the kit put together, nothing host-specific.
 import type { Kit } from '../kit'
 import type { Part } from '../../types'
-import { PRIORITY_NAMES, ROLE_OF, plural, time, toneOfRank } from './format'
+import { ROLE_OF, iconOfRank, plural, rankName, time, toneOfRank } from './format'
 
 export type Opt = { value: string; label: string }
 
@@ -11,10 +11,10 @@ export function pickMenu(k: Kit, p: { id: string; options: readonly Opt[]; value
   return <k.Box key={`menu:${p.id}`} position="relative" flexShrink={0}>{d.trigger}{d.menu}</k.Box>
 }
 
-// A count of failing services: a service icon in the priority's tone; the words go to screen readers and the terminal.
+// A count of failing services: the priority's own icon in its tone; the words go to screen readers and the terminal.
 export function serviceCount(k: Kit, rank: number | null, n: number) {
-  const name = rank ? PRIORITY_NAMES[rank - 1]! : 'none'
-  return k.Icon({ id: `services:${rank}`, name: 'project', role: ROLE_OF[toneOfRank(rank)], alt: plural(n, `${name} service`), glyph: name })
+  const name = rankName(rank)
+  return k.Icon({ id: `services:${rank}`, name: iconOfRank(rank), role: ROLE_OF[toneOfRank(rank)], alt: plural(n, `${name} service`), glyph: name })
 }
 
 // A paused schedule, said in a pane's header: resuming it is in Config.

@@ -3,7 +3,7 @@ import type { Register } from 'claude-code'
 
 import { makeKit, type ColorRole, type Kit, type Tone } from './kit'
 import type { Part, Problem, PullRequest, Result } from '../types'
-import { PRIORITY_NAMES, ROLE_OF, charted, day, entryKey, fromStart, nameOf, plural, refreshed, short, sinceText, time, toneOfRank, when } from './views/format'
+import { RANKS, ROLE_OF, charted, day, entryKey, fromStart, iconOfRank, nameOf, plural, rankName, refreshed, short, sinceText, time, toneOfRank, when } from './views/format'
 import { dismiss, pausedNote, pickMenu, refreshLine } from './views/shared'
 import { WatchView } from './views/watch'
 
@@ -605,7 +605,7 @@ async function readPanes($: any) {
       envs: environmentList(config).map(([group]) => group),
       envGroups: (config.environments && typeof config.environments === 'object' ? config.environments : {}) as Record<string, string[]>,
       // The priorities the queries use, most urgent first, by name: High, Medium, Low.
-      priorities: (distinct(queries.map((q: any) => q.priority)) as number[]).sort((a, b) => a - b).map(n => PRIORITY_NAMES[n - 1] ?? `P${n}`),
+      priorities: (distinct(queries.map((q: any) => q.priority)) as number[]).sort((a, b) => a - b).map(n => rankName(n)),
       bots: Array.isArray(config.bots) ? config.bots : ['dependabot'],
     }))
   } catch {} // no config yet: both panes, the Watch one saying where it goes
@@ -954,10 +954,10 @@ export const register: Register = on => {
                   : !run.problems
                     ? [{ icon: 'check', role: 'success', text: 'all clear' }]
                     // How many services each priority had failing; the words go to screen readers.
-                    : [1, 2, 3].flatMap(rank => {
+                    : RANKS.flatMap(rank => {
                       const n = (run.labels ?? []).filter(l => l.priority === rank).reduce((sum, l) => sum + l.count, 0)
-                      const name = PRIORITY_NAMES[rank - 1]!
-                      return n > 0 ? [{ icon: 'project', role: ROLE_OF[toneOfRank(rank)], text: String(n), alt: plural(n, `${name} service`), glyph: name }] : []
+                      const name = rankName(rank)
+                      return n > 0 ? [{ icon: iconOfRank(rank), role: ROLE_OF[toneOfRank(rank)], text: String(n), alt: plural(n, `${name} service`), glyph: name }] : []
                     }),
                 // What went wrong, as the checker kept it: the fix it needs and what pup or gh said.
                 detail: run.status === 'failed' && run.reason ? <Text dimColor wrap="truncate-end">{run.reason}</Text> : undefined,

@@ -192,6 +192,25 @@ test('a remembered pane the config turned off stays closed', async ($, on) => {
   expect(seen.opened).toEqual([WATCH_ID])
 })
 
+test('every Datadog priority, P1 to P5, has its own icon and a count in the header', async ($, on) => {
+  const all = { ...RESULT, problems: [1, 2, 3, 4, 5].map(n => problem(`Svc${n}`, 'Api', 'Production', `Label ${n}`, n, 'logs', String(n), 'above 1', { raw: n })) }
+  const { ui } = await mounted($, on, all)
+  const node = (await ui.findAll({ key: 'counts' }))[0]
+  const counted = JSON.stringify(node)
+  expect(counted.match(/\d+ (High|Medium|Low|P4|P5) services?/g)).toEqual(['1 High service', '1 Medium service', '1 Low service', '1 P4 service', '1 P5 service'])
+  // Five different shapes, colours aside: no priority is told apart by colour alone.
+  const sources: string[] = []
+  const walk = (n: any) => { if (n?.props?.source) sources.push(String(n.props.source).replace(/(stroke|fill)="#[0-9A-Fa-f]{6}"/g, '')); (n?.children ?? []).forEach(walk) }
+  walk(node)
+  expect(new Set(sources).size).toBe(5)
+})
+
+test('a row\'s chart draws its threshold line', async ($, on) => {
+  const { ui } = await mounted($, on)
+  const chart = JSON.stringify(await ui.findAll({ type: 'Svg' }))
+  expect(chart).toContain('stroke-dasharray')
+})
+
 test('one card per name and environment, the most urgent first, a row per query over its line', async ($, on) => {
   const { ui } = await mounted($, on)
   // One icon and count per priority, High first: 1 High, 1 Medium, 1 Low.

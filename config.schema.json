@@ -202,8 +202,10 @@
           "minLength": 1
         },
         "priority": {
-          "description": "How urgent: 1 (High), 2 (Medium) or 3 (Low).",
-          "type": "integer"
+          "description": "How urgent: 1 (High), 2 (Medium), 3 (Low), 4 or 5, as Datadog's P1 to P5.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5
         },
         "schedule": {
           "description": "When this query is checked, five cron fields; the general schedule when left out.",

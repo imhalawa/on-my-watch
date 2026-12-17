@@ -12,7 +12,7 @@ The plugin root is two folders above this skill's base directory. It holds `conf
 1. Read `config.schema.json` and the current config. If the config does not exist, this is a first-time setup.
 2. Ask what to change with AskUserQuestion: add a repository, add a query, change or remove one, or change a setting. Skip the question when the request already says.
 3. Collect each field the schema needs.
-   - Fixed choices go through AskUserQuestion: `source` (logs, traces, metrics), `priority` (1 High, 2 Medium, 3 Low), alert direction (above, below), notifications on or off.
+   - Fixed choices go through AskUserQuestion: `source` (logs, traces, metrics), `priority` (1 High, 2 Medium, 3 Low, 4 or 5: Datadog's P1 to P5), alert direction (above, below), notifications on or off.
    - Free values come from the user: the GitHub `owner/name`, the display name, the service, env and label, the Datadog query, the threshold. Never guess a threshold or a query.
    - Offer `"notify": false` for a new query, so the user can watch it in the pane before it sends notifications.
 4. Show the user the entry you will add or the change you will make, and wait for a yes.
