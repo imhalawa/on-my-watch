@@ -22,10 +22,10 @@ function textOnly(node: any): any[] {
   return textOnly(node.props?.children ?? node.children)
 }
 
-const isCard = (node: any, shapes: unknown[]): boolean => {
+export const isCard = (node: any, shapes: unknown[]): boolean => {
   if (!node || typeof node !== 'object') return false
   if (Array.isArray(node)) return node.some(n => isCard(n, shapes))
-  return shapes.includes(node.type) || isCard(node.props?.children ?? node.children, shapes)
+  return shapes.includes(node.type) || node.type === 'Box' || node.type === 'Svg' || isCard(node.props?.children ?? node.children, shapes)
 }
 
 function hostButton(Button: any, shapes: unknown[]) {

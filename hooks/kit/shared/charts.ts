@@ -1,5 +1,6 @@
 import type { ChartProps } from '../components/chart/types'
 import type { HistogramProps } from '../components/histogram/types'
+import type { PercentilesProps } from '../components/percentiles/types'
 import { evenBuckets, niceMax, slots, type Bar, type Plot } from './plot'
 
 export const chartPlot = (p: ChartProps): Plot => {
@@ -43,5 +44,24 @@ export const histogramPlot = (p: HistogramProps): Plot => {
       ...(limitAt === undefined ? [] : [{ at: limitAt, text: String(p.limit), role: 'danger' as const }]),
       { end: 'right', text: `${buckets * p.bucket} ${p.unit}` },
     ],
+  }
+}
+
+const DASHES = [undefined, '3 2', '1 2']
+
+export const percentilesPlot = (p: PercentilesProps): Plot => {
+  const buckets = evenBuckets(Math.max(...p.series.map(s => s.values.length), 2), 40)
+  const top = p.series[p.series.length - 1]!
+  const last = [...top.values].reverse().find((v): v is number => v !== null)
+  const over = p.limit !== undefined && last !== undefined && last >= p.limit
+  const max = Math.max(p.limit !== undefined ? p.limit * 1.5 : 0, ...p.series.flatMap(s => s.values.filter((v): v is number => v !== null)), 1)
+  return {
+    id: p.id, title: p.title, buckets, max, alt: p.alt, hline: p.limit,
+    bars: slots(top.values.slice(-buckets), buckets).map((v): Bar | null => (v === null ? null : { value: v, role: p.limit !== undefined && v >= p.limit ? 'danger' : 'accent' })),
+    lines: p.series.map((s, i) => ({ label: s.label, values: s.values.slice(-buckets) as (number | null)[], dash: DASHES[i % DASHES.length] })),
+    readout: last === undefined ? undefined : `${top.label} ${last}${p.unit ? ` ${p.unit}` : ''}${over ? `, over ${p.limit}` : ''}`,
+    readoutRole: over ? 'danger' : 'muted',
+    ticks: p.limit === undefined ? [{ at: 0, text: String(Math.round(max)) }, { at: 36, text: '0' }] : [{ at: Math.round(36.5 - (p.limit / max) * 36), text: String(p.limit), role: 'danger' }, { at: 36, text: '0' }],
+    xlabels: [...(p.from ? [{ end: 'left' as const, text: p.from }] : []), ...(p.to ? [{ end: 'right' as const, text: p.to }] : [])],
   }
 }

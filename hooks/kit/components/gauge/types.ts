@@ -5,5 +5,6 @@ export type GaugeProps = {
   max?: number
   unit?: string
   cols?: number
+  shape?: 'dial' | 'bar'
   alt: string
 }
