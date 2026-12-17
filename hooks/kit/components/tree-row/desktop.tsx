@@ -113,7 +113,7 @@ export function desktop(k: Surface, p: TreeRowProps) {
         </k.Box>}
         {p.leading && <k.Box key={`leading:${p.id}`} height={ROW} flexShrink={0} alignItems="center">{p.leading}</k.Box>}
       </k.Box>
-      <k.Box key={`name:${p.id}`} flexShrink={1} flexGrow={inline ? 0 : 1} minWidth={0}>
+      <k.Box key={`name:${p.id}`} flexShrink={1} flexGrow={inline ? 0 : 1} minWidth={0} width={inline ? p.nameWidth : undefined}>
         {(() => {
           const title = p.ref
             ? <k.Text>{refInline(k, p)}{' '}<k.Text color={p.selected ? color.accent : undefined}>{p.name}</k.Text></k.Text>
@@ -130,7 +130,7 @@ export function desktop(k: Surface, p: TreeRowProps) {
           ))
         })()}
       </k.Box>
-      {inline && <k.Box key={`detail-inline:${p.id}`} height={ROW} flexShrink={1} flexGrow={1} minWidth={0} flexDirection="row" alignItems="center">{p.detail}</k.Box>}
+      {inline && <k.Box key={`detail-inline:${p.id}`} height={ROW} flexShrink={p.nameWidth === undefined ? 1 : 0} flexGrow={1} minWidth={0} flexDirection="row" alignItems="center">{p.detail}</k.Box>}
       {!narrow && (p.meta !== undefined || p.reserve?.meta !== false) && (
         // A fixed px width (a spacer), so it is the same on any host cell; the text sits in it, centred by flex, and truncates inside it.
         <k.Box key={`meta:${p.id}`} height={ROW} flexShrink={0} position="relative">

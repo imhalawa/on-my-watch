@@ -23,6 +23,8 @@ export type TreeRowProps = {
   /** A second line under the name: why it failed. */
   detail?: any
   /** Draw `detail` on the name's line, after the name, instead of under it. A narrow pane still puts it under the name. */
+  /** With `detailInline`: the name column is exactly this wide (cells), so the detail starts at the same x on every row; a longer title wraps inside it. The detail keeps its width and the name shrinks first when the pane is short. Unset: the column is as wide as its title. */
+  nameWidth?: number
   detailInline?: boolean
   /** Depth 0 only: a 1px rule across the bottom of the row (after its name, count and detail) that the first child's line leaves from. Left out, nothing is drawn. */
   base?: boolean

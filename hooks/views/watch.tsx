@@ -37,6 +37,8 @@ export type WatchProps = {
 
 // The environment's column, in cells; a longer name is cut.
 const ENV_CELLS = 18
+// The name column, in cells: the value, label and alert line.
+const NAME_CELLS = { wide: 28, medium: 18 }
 
 // Space between two blocks, a Box height since the host rounds fractional padding down: half a line, 9px to 10px.
 const gap = (k: Kit, id: string) => <k.Box key={`gap:${id}`} height={0.5} flexShrink={0} />
@@ -77,6 +79,8 @@ export function queryRow(k: Kit, card: string, p: Problem, look: { narrow: boole
     ref: { text: p.value, href: p.link, onOpen: on.open },
     count: p.alert,
     detail, detailInline: true,
+    // A fixed name column so the environment, chart and since start at the same x on every row; narrow has no inline detail.
+    nameWidth: look.wide ? NAME_CELLS.wide : NAME_CELLS.medium,
     reveal: { pinned: true, slots: 2, children: <k.Box key={`actions:${key}`} flexDirection="row" columnGap={1} alignItems="center">{bell}{k.IconButton({ id: `inv:${entryKey(p)}`, icon: 'investigate', alt: 'Investigate', onPress: () => on.investigate(p) })}</k.Box> },
   })
 }
