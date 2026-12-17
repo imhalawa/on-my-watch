@@ -279,7 +279,7 @@ test('in a narrow pane a row keeps its controls and since when', async ($, on) =
 })
 test("opening a row draws Veneer's Chart for it: its runs against the limit", async ($, on) => {
   const { ui } = await mounted($, on)
-  const chart = async () => (await ui.findAll({ type: 'Svg' })).map((n: any) => String(n.props.alt)).filter((a: string) => a.startsWith('Error logs over the last'))
+  const chart = async () => (await ui.findAll({ type: 'Svg' })).map((n: any) => String(n.props.alt)).filter((a: string) => a.startsWith('Error logs over the last') && a.includes('limit'))
   expect(await chart()).toHaveLength(0)
   await ui.press({ key: 'chevron:q:card:API:Checkout:Error logs@Production' })
   expect(await chart()).toEqual(['Error logs over the last 4 runs, limit 20'])

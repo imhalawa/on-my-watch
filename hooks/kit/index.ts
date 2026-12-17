@@ -15,6 +15,7 @@ import { Section } from './components/section'
 import { Lanes } from './components/lanes'
 import { Chart } from './components/chart'
 import { Flow } from './components/flow'
+import { Gauge } from './components/gauge'
 import { Histogram } from './components/histogram'
 import { Level } from './components/level'
 import { Connector } from './components/connector'
@@ -54,6 +55,7 @@ export type { SectionProps } from './components/section'
 export type { LanePoint, LaneRole, LanesProps, LaneSpan } from './components/lanes'
 export type { ChartProps } from './components/chart'
 export type { FlowProps, FlowStep } from './components/flow'
+export type { GaugeProps } from './components/gauge'
 export type { HistogramProps } from './components/histogram'
 export type { LevelProps } from './components/level'
 export type { ConnectorBranch, ConnectorKind, ConnectorProps } from './components/connector'
@@ -83,7 +85,7 @@ const PARTS = {
   Icon, Shape, Pressable, Hoverable, Cell,
   Tag, Notice, Divider, Card, Meter, StatusBar, ScrollArea,
   Action, Avatar, IconButton, Chips, Switcher, Dropdown, SearchField, TreeRow, Vendor,
-  Section, Field, TextField, Sparkline, Level, Mark, Connector, Flow, Chart, Histogram, Bars, Trace, Lanes,
+  Section, Field, TextField, Sparkline, Level, Mark, Connector, Flow, Chart, Histogram, Gauge, Bars, Trace, Lanes,
 }
 
 type Bound = { [N in keyof typeof PARTS]: (p: Styled<Parameters<(typeof PARTS)[N]>[1]>) => ReturnType<(typeof PARTS)[N]> }

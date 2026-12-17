@@ -2,7 +2,7 @@
 // plain data, so the pane and Veneer's Storybook draw the same thing.
 import type { Kit } from '../kit'
 import type { Part, Problem, Result } from '../../types'
-import { RANKS, ROLE_OF, entryKey, nameOf, plural, refreshed, sinceText, spanText, time, toneOfRank, when } from './format'
+import { RANKS, ROLE_OF, charted, entryKey, fromStart, nameOf, plural, refreshed, sinceText, spanText, time, toneOfRank, when } from './format'
 import { type Opt, level, pausedNote, refreshLine, serviceCount } from './shared'
 
 export type WatchProps = {
@@ -55,9 +55,9 @@ const TIGHT_COLUMNS = 32
 const REF_CELLS = 5
 // Cells a row's detail loses to the card's padding and the type icon beside it.
 const DETAIL_INSET = 2
-const TREND_CELLS = 26
+// The in-row mark: Veneer's sparkline is 96px, its gauge 10 cells.
+const MARK_CELLS = 11
 const SINCE_CELLS = 11
-const MEDIUM_TREND_CELLS = 10
 const MEDIUM_SINCE_CELLS = 10
 
 // Space between two blocks, a Box height since the host rounds fractional padding down: half a line, 9px to 10px.
@@ -79,10 +79,19 @@ export function queryRow(k: Kit, card: string, p: Problem, look: { narrow: boole
   // The environment first, in a column of its own width, so it lines up down every card.
   const bars = <k.Box key={`level:${key}`} flexShrink={0}>{level(k, `level:${key}`, p.priority, `${nameOf(p)} priority`)}</k.Box>
   const envCell = <k.Box key={`env:${key}`} width={flowing ? undefined : look.fit?.env ?? (look.wide ? ENV_CELLS : MEDIUM_ENV_CELLS)} flexShrink={flowing ? 1 : 0} minWidth={0}><k.Text dimColor wrap="truncate-end">{p.env}</k.Text></k.Box>
-  // One slot for the chart or `new`, so the words after it start at the same x on every row.
+  // The mark Veneer offers for the kind of query: a gauge for a current value, the zoned sparkline for a series of counts.
+  const mark = p.threshold == null ? null : p.source === 'metrics' && p.raw != null
+    ? k.Gauge({ id: `gauge:${key}`, value: p.raw, limit: p.threshold, alt: `${p.label} is ${p.raw}, limit ${p.threshold}` })
+    : charted(p) && k.Sparkline({
+      id: `spark:${key}`, values: fromStart(t!.values), threshold: p.threshold, role: 'success', direction: 'above',
+      zones: [{ from: p.threshold * WARN_AT, role: 'warning' }, { from: p.threshold, role: 'danger' }], domain: [0, p.threshold * 1.5],
+      alt: `${p.label} over the last ${plural(t!.values.length, 'run')}`, width: 96, height: 16,
+    })
+  // One slot for the mark or `new`, so the words after it start at the same x on every row.
   const trend = (
-    <k.Box key={`trend:${key}`} width={flowing ? undefined : look.wide ? TREND_CELLS : MEDIUM_TREND_CELLS} flexShrink={0} flexDirection="row" alignItems="center">
+    <k.Box key={`trend:${key}`} width={flowing ? undefined : MARK_CELLS} flexShrink={0} flexDirection="row" alignItems="center">
       {t?.isNew && !look.allNew && k.Tag({ id: `new:${key}`, text: 'new', tone: 'muted', emphasis: 'plain' })}
+      {mark}
     </k.Box>
   )
   // The dashed line in the chart is the threshold; its words sit right after it.
@@ -117,7 +126,7 @@ export function queryRow(k: Kit, card: string, p: Problem, look: { narrow: boole
   const atOrOver = p.threshold == null ? 0 : values.length - 1 - values.map(v => v != null && v >= p.threshold!).lastIndexOf(false)
   const crossed = atOrOver > 0 && atOrOver < values.length ? values.length - atOrOver : null
   const chart = look.open && values.length > 0 && k.Chart({
-    id: `chart:${key}`, title: p.label, values, limit: p.threshold ?? undefined, buckets: values.length + (values.length % 2),
+    id: `chart:${key}`, title: p.label, values, limit: p.threshold ?? undefined,
     marker: crossed == null ? undefined : { at: crossed, label: 'crossed' }, from: `-${values.length} runs`, to: 'now',
     alt: `${p.label} over the last ${plural(values.length, 'run')}${p.threshold == null ? '' : `, limit ${p.threshold}`}`,
   })
@@ -174,7 +183,7 @@ export function WatchView(k: Kit, p: WatchProps) {
   const allNew = r.problems.length > 1 && r.problems.every(q => q.trend?.isNew)
   const alertOf = (q: Problem) => (q.alert === same.alert ? '' : q.alert ?? '')
   const slots = {
-    trend: r.problems.some(q => q.trend?.isNew && !allNew),
+    trend: r.problems.some(q => (q.trend?.isNew && !allNew) || (q.threshold != null && (q.source === 'metrics' ? q.raw != null : charted(q)))),
     alert: r.problems.some(q => alertOf(q) || (q.raw != null && q.trend?.previous != null)),
     since: r.problems.some(q => sinceText(q) && sinceText(q) !== same.since),
   }
