@@ -52,7 +52,7 @@ const WARN_AT = 0.8
 const CHART_SMALL = 48
 const TIGHT_COLUMNS = 32
 // Cells a row's detail loses to the card's padding and the type icon beside it.
-const DETAIL_INSET = 3.5
+const DETAIL_INSET = 2.3
 const TREND_CELLS = 13
 const SINCE_CELLS = 11
 const MEDIUM_TREND_CELLS = 10
@@ -129,7 +129,7 @@ export function queryRow(k: Kit, card: string, p: Problem, look: { narrow: boole
     detail, detailPlacement: look.inline ? 'inline' : 'below', nameWidth: look.wide ? NAME_CELLS : look.inline ? MEDIUM_NAME_CELLS : undefined,
     // The value is what the owner scans for: a column of its own width, in the text colour, bold.
     // In a side pane the detail starts at the row's left edge and no chevron slot is kept: every pixel goes to the information.
-    detailAlign: 'start', reserve: { chevron: false, meta: false },
+    compact: true, detailAlign: 'start', reserve: { chevron: false, meta: false },
     refWidth: look.tight ? 3 : look.narrow ? 4 : 5, refEmphasis: 'strong',
     // In a side pane the buttons end the detail line instead: beside the name they would wrap it.
     // In a side pane the buttons go on the chart's line: beside the name they would push it under its count.
