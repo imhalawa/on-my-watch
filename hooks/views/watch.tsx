@@ -41,19 +41,24 @@ export type WatchProps = {
 const ENV_CELLS = 18
 // The name column, in cells: the value, label and alert line.
 const NAME_CELLS = 28
+// Medium has room for one line too, with a shorter name column.
+const MEDIUM_NAME_CELLS = 19
+const INLINE_COLUMNS = 72
 const ALERT_CELLS = 6
-const MEDIUM_ENV_CELLS = 8
+const MEDIUM_ENV_CELLS = 6
 const WARN_AT = 0.8
 const TIGHT_COLUMNS = 32
 const TREND_CELLS = 13
 const SINCE_CELLS = 11
+const MEDIUM_TREND_CELLS = 12
+const MEDIUM_SINCE_CELLS = 10
 
 // Space between two blocks, a Box height since the host rounds fractional padding down: half a line, 9px to 10px.
 const gap = (k: Kit, id: string) => <k.Box key={`gap:${id}`} height={0.5} flexShrink={0} />
 
 // One query over its line: its priority, the value as a link to Datadog, its label and alert line; under it what it
 // reads, the chart, since when and up or down; the bell and Investigate at the end.
-export function queryRow(k: Kit, card: string, p: Problem, look: { narrow: boolean; wide: boolean; tight: boolean; off: boolean }, on: WatchProps['on']) {
+export function queryRow(k: Kit, card: string, p: Problem, look: { narrow: boolean; wide: boolean; inline: boolean; tight: boolean; off: boolean }, on: WatchProps['on']) {
   const { color } = k.tokens
   const key = `${card}:${p.label}@${p.env}`
   const t = p.trend
@@ -66,10 +71,10 @@ export function queryRow(k: Kit, card: string, p: Problem, look: { narrow: boole
   const since = sinceText(p)
   // The environment first, in a column of its own width, so it lines up down every card.
   const bars = <k.Box key={`level:${key}`} flexShrink={0}>{level(k, `level:${key}`, p.priority, `${nameOf(p)} priority`)}</k.Box>
-  const envCell = <k.Box key={`env:${key}`} width={look.wide ? ENV_CELLS : flowing ? undefined : MEDIUM_ENV_CELLS} flexShrink={look.tight ? 1 : 0} minWidth={0}><k.Text dimColor wrap="truncate-end">{p.env}</k.Text></k.Box>
+  const envCell = <k.Box key={`env:${key}`} width={look.wide ? ENV_CELLS : MEDIUM_ENV_CELLS} flexShrink={look.tight ? 1 : 0} minWidth={0}><k.Text dimColor wrap="truncate-end">{p.env}</k.Text></k.Box>
   // One slot for the chart or `new`, so the words after it start at the same x on every row.
   const trend = (
-    <k.Box key={`trend:${key}`} width={flowing ? undefined : TREND_CELLS} flexShrink={0} flexDirection="row" alignItems="center">
+    <k.Box key={`trend:${key}`} width={flowing ? undefined : look.wide ? TREND_CELLS : MEDIUM_TREND_CELLS} flexShrink={0} flexDirection="row" alignItems="center">
       {t?.isNew && k.Tag({ id: `new:${key}`, text: 'new', tone: 'info', emphasis: 'plain' })}
       {/* On a panel and 24px tall, so a small rise still reads against the threshold line. */}
       {charted(p) && <k.Box key={`chart:${key}`} flexShrink={0} backgroundColor={color.panel}>{k.Sparkline({
@@ -77,13 +82,13 @@ export function queryRow(k: Kit, card: string, p: Problem, look: { narrow: boole
         threshold: p.threshold ?? undefined,
         // Normal under 80% of the line, a warning from there, an error past it: the colour says how close the run got.
         zones: p.threshold == null ? undefined : [{ from: p.threshold * WARN_AT, role: 'warning' }, { from: p.threshold, role: 'danger' }],
-        alt: `${p.label} over the last ${plural(t!.values.length, 'run')}`, width: look.tight ? 56 : look.narrow ? 40 : 96, height: 24,
+        alt: `${p.label} over the last ${plural(t!.values.length, 'run')}`, width: look.tight ? 56 : look.narrow ? 40 : look.wide ? 96 : 80, height: 24,
       })}</k.Box>}
     </k.Box>
   )
   // The dashed line in the chart is the threshold; its words sit right after it.
   const over = <k.Box key={`alert:${key}`} flexShrink={look.tight ? 1 : 0} minWidth={0}><k.Text dimColor wrap="truncate-end">{p.alert}</k.Text></k.Box>
-  const sinceSlot = <k.Box key={`since-slot:${key}`} width={flowing ? undefined : SINCE_CELLS} flexShrink={look.tight ? 1 : 0}>{since && <k.Text key={`since:${key}`} dimColor wrap="truncate-end">{since}</k.Text>}</k.Box>
+  const sinceSlot = <k.Box key={`since-slot:${key}`} width={flowing ? undefined : look.wide ? SINCE_CELLS : MEDIUM_SINCE_CELLS} flexShrink={look.tight ? 1 : 0}>{since && <k.Text key={`since:${key}`} dimColor wrap="truncate-end">{since}</k.Text>}</k.Box>
   const arrow = moved && !charted(p) && <k.Text key={`moved:${key}`} color={moved[1]}>{moved[0]}</k.Text>
   const bell = p.notify === false
     ? k.Icon({ id: `quiet:${key}`, name: 'bell-off', alt: 'notifications off in the config', glyph: 'quiet', layout: { paddingX: 'xs' } })
@@ -92,12 +97,22 @@ export function queryRow(k: Kit, card: string, p: Problem, look: { narrow: boole
   const overArrow = <k.Box key={`over-arrow:${key}`} width={flowing ? undefined : ALERT_CELLS + 2} flexDirection="row" columnGap={1} flexShrink={look.tight ? 1 : 0} minWidth={0}>{over}{arrow}</k.Box>
   // Medium and wide have the room for one line. Narrower, the pieces flow and wrap where the width ends, so nothing is cut and no
   // column stays empty; in a side pane the buttons are the last piece of the flow instead of a column of their own.
-  const detail = flowing ? (
-    <k.Box key={`detail:${key}`} flexDirection="row" flexWrap="wrap" columnGap={1} alignItems="center">
-      {bars}{envCell}{trend}{overArrow}{sinceSlot}{look.tight && actions}
+  const detail = look.tight ? (
+    // Three fixed lines: the name; priority, environment and chart with the buttons at the right end; the threshold and since.
+    <k.Box key={`detail:${key}`} flexDirection="column">
+      <k.Box flexDirection="row" columnGap={1} alignItems="center" justifyContent="space-between">
+        <k.Box flexDirection="row" columnGap={1} alignItems="center" flexShrink={1} minWidth={0}>{bars}{envCell}{trend}</k.Box>
+        {actions}
+      </k.Box>
+      {gap(k, `detail-mid:${key}`)}
+      <k.Box flexDirection="row" columnGap={1} alignItems="center">{overArrow}{sinceSlot}</k.Box>
+    </k.Box>
+  ) : look.narrow ? (
+    <k.Box key={`detail:${key}`} flexDirection="column">
+      <k.Box flexDirection="row" flexWrap="wrap" columnGap={1} alignItems="center">{bars}{envCell}{trend}{overArrow}{sinceSlot}</k.Box>
     </k.Box>
   ) : (
-    <k.Box key={`detail:${key}`} flexDirection="row" columnGap={2} alignItems="center">{bars}{envCell}{trend}{overArrow}{sinceSlot}</k.Box>
+    <k.Box key={`detail:${key}`} flexDirection="row" columnGap={look.wide ? 2 : 1} alignItems="center">{bars}{envCell}{trend}{overArrow}{sinceSlot}</k.Box>
   )
   return k.TreeRow({
     id: `q:${key}`, name: p.label, depth: 0, selected: false,
@@ -106,11 +121,11 @@ export function queryRow(k: Kit, card: string, p: Problem, look: { narrow: boole
     ref: { text: p.value, href: p.link, onOpen: on.open },
     // Wide: one line, with a fixed name column so the environment, chart and since start at the same x on every row.
     // Medium and narrow: the detail goes under the name, where it can't be cut or push the name into a wrap.
-    detail, detailPlacement: look.wide ? 'inline' : 'below', nameWidth: look.wide ? NAME_CELLS : undefined,
+    detail, detailPlacement: look.inline ? 'inline' : 'below', nameWidth: look.wide ? NAME_CELLS : look.inline ? MEDIUM_NAME_CELLS : undefined,
     // The value is what the owner scans for: a column of its own width, in the text colour, bold.
     // In a side pane the detail starts at the row's left edge and no chevron slot is kept: every pixel goes to the information.
-    detailAlign: flowing ? 'start' : 'name', reserve: { chevron: false },
-    refWidth: look.narrow || look.tight ? undefined : 5, refEmphasis: 'strong',
+    detailAlign: 'start', reserve: { chevron: false },
+    refWidth: look.tight ? 3 : look.narrow ? 4 : 5, refEmphasis: 'strong',
     // In a side pane the buttons end the detail line instead: beside the name they would wrap it.
     reveal: look.tight ? undefined : { pinned: true, slots: 2, children: actions },
   })
@@ -125,6 +140,7 @@ export function WatchView(k: Kit, p: WatchProps) {
   const tight = narrow && (p.columns ?? k.columns) < TIGHT_COLUMNS
   // Wide rows also say since when and what they read; below that the label keeps the room.
   const wide = k.breakpoint === 'wide'
+  const inline = wide || (!narrow && (p.columns ?? k.columns) >= INLINE_COLUMNS)
   const picker = (id: string, letter: string, options: Opt[], value: string) =>
     pickMenu(k, { id, options, value, letter, open: p.open === id, onToggle: () => on.menu(id), onPick: v => on.pick(id, v) })
   const refresh = (part: Part | 'all') => refreshLine(k, part, p.busy, p.since, () => on.refresh(part))
@@ -159,7 +175,7 @@ export function WatchView(k: Kit, p: WatchProps) {
         : (
           // Line one: what the last check found, History and Refresh; line two: what to show and check.
           <Box key="watch" flexDirection="column">
-            <Box key="header" flexDirection="row" flexWrap="wrap" justifyContent="space-between" alignItems="center" columnGap={2}>
+            <Box key="header" flexDirection="row" flexWrap="wrap" justifyContent="space-between" alignItems="center" columnGap={2} paddingX={1}>
               <Box flexDirection="row" flexShrink={1} minWidth={0} columnGap={1} alignItems="center" flexWrap="wrap">
                 {!r.checkedAt
                   ? <Text dimColor>not checked yet</Text>
@@ -185,14 +201,16 @@ export function WatchView(k: Kit, p: WatchProps) {
               <Box flexDirection="row" columnGap={1} alignItems="center" flexShrink={0} flexGrow={1} justifyContent={narrow || tight ? 'space-between' : 'flex-end'}>
                 {/* In a side pane the time shares the line the two icons are on, instead of taking one of its own. */}
                 {r.checkedAt && (narrow || tight) && <Text key="checked" dimColor>{refreshed(r.checkedAt)}</Text>}
-                {pausedNote(k, p.pausedAt)}
-                {k.Action({ id: 'history', label: 'History', icon: 'history', role: 'info', letter: 'history', onPress: on.history })}
-                {refresh('watch')}
+                <Box key="header-actions" flexDirection="row" columnGap={1} alignItems="center">
+                  {pausedNote(k, p.pausedAt)}
+                  {k.Action({ id: 'history', label: 'History', icon: 'history', role: 'info', letter: 'history', onPress: on.history })}
+                  {refresh('watch')}
+                </Box>
               </Box>
             </Box>
             {!wide && <>
               {gap(k, 'filters')}
-              <Box key="filters" flexDirection="row" flexWrap="wrap" columnGap={1} alignItems="center">
+              <Box key="filters" flexDirection="row" flexWrap="wrap" columnGap={1} alignItems="center" paddingX={1}>
                 {picker('priorities', 'priorities', p.priorities, p.priority)}
                 {picker('names', 'names', p.names, p.name)}
                 {picker('envs', 'envs', p.envs, p.env)}
@@ -217,16 +235,16 @@ export function WatchView(k: Kit, p: WatchProps) {
               <Box key={`band-bottom:${id}`} height={0.25} flexShrink={0} />
             </Box>
             <Box key={`inner:${id}`} flexDirection="column" paddingX={1}>
-              {/* Every service gets its heading, one query or many, so every card reads the same way. */}
-              {[...new Set(list.map(q => q.service ?? ''))].map(service => (
+              {/* A service heading only where the card has several: with one it repeats the card's name. */}
+              {[...new Set(list.map(q => q.service ?? ''))].map((service, _at, services) => (
                 <Box key={`svc:${id}:${service}`} flexDirection="column">
                   {gap(k, `svc-gap:${id}:${service}`)}
-                  {service && <Text key={`svc-name:${id}:${service}`} dimColor wrap="truncate-end">{service}</Text>}
+                  {service && services.length > 1 && <Text key={`svc-name:${id}:${service}`} dimColor wrap="truncate-end">{service}</Text>}
                   {list.filter(q => (q.service ?? '') === service).map((q, at) => (
                     <Box key={`slot:${id}:${service}:${q.label}@${q.env}`} flexDirection="column">
                       {gap(k, `row-gap:${id}:${service}:${q.label}@${q.env}`)}
                       {at > 0 && <>{k.Divider({ id: `row-rule:${id}:${service}:${q.label}@${q.env}`, direction: 'horizontal', variant: 'dashed', tone: 'strong' })}{gap(k, `row-rule-gap:${id}:${service}:${q.label}@${q.env}`)}</>}
-                      {queryRow(k, `${id}:${service}`, q, { narrow, wide, tight, off: p.quiet.includes(entryKey(q)) }, on)}
+                      {queryRow(k, `${id}:${service}`, q, { narrow, wide, inline, tight, off: p.quiet.includes(entryKey(q)) }, on)}
                     </Box>
                   ))}
                 </Box>
