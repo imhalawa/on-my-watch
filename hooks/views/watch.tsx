@@ -72,7 +72,7 @@ export function queryRow(k: Kit, card: string, p: Problem, look: { narrow: boole
     </k.Box>
   )
   const bell = p.notify === false
-    ? k.Icon({ id: `quiet:${key}`, name: 'bell-off', alt: 'notifications off in the config', glyph: 'quiet' })
+    ? k.Icon({ id: `quiet:${key}`, name: 'bell-off', alt: 'notifications off in the config', glyph: 'quiet', layout: { paddingX: 'xs' } })
     : k.IconButton({ id: `bell:${entryKey(p)}`, icon: look.off ? 'bell-off' : 'bell', role: look.off ? 'muted' : 'success', alt: look.off ? 'notifications off' : 'notifications on', onPress: () => on.toggle(p) })
   return k.TreeRow({
     id: `q:${key}`, name: p.label, depth: 0, selected: false,
