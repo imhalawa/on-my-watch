@@ -162,7 +162,7 @@ That entry reads `Checkout › API: Production - Errors`. Pull requests show onc
 | `service` | The service the query watches, as you want to see it. The pane groups rows by it. |
 | `label` | What the query watches, such as Errors, Warnings or a name of your own |
 | `env` | The environment the entry shows under. The query itself decides which data it reads. |
-| `priority` | `1` (High, red), `2` (Medium, yellow), `3` (Low, grey), `4` or `5` (grey, shown as P4, P5): Datadog's P1 to P5. Each has its own icon. Cards and rows sort by it. |
+| `priority` | `1` (High, red), `2` (Medium, yellow), `3` (Low, grey), `4` or `5` (grey, shown as P4, P5). The pane has five levels, each with its own icon. Each has its own icon. Cards and rows sort by it. |
 | `source` | `logs`, `traces` or `metrics` |
 | `query` | The full Datadog query, run exactly as written |
 | `alert` | `above`, `below` or both. Every condition given must hold. |
@@ -176,7 +176,8 @@ Top-level fields:
 
 | Field | Meaning |
 |---|---|
-| `site` | Your Datadog site, such as `datadoghq.com` |
+| `provider` | Where the queries run. Only `datadog` exists today, and it is the default |
+| `site` | Datadog only: your site, such as `datadoghq.com` |
 | `schedule` | Cron line for the checks |
 | `pullRequestsSchedule` | Optional cron line for pull requests. Without it, `schedule` applies. |
 | `window` | How far back each check looks, for example `1h` |
@@ -240,3 +241,7 @@ claude plugin validate .
 ## License
 
 [MIT](LICENSE)
+
+## Providers
+
+on-my-watch asks a provider for one number per query and a link to it, and checks the number against the query's alert line. Everything that knows a tool lives in one file under `bin/providers/`: Datadog, through `pup`, is `datadog.py`. To add another source, write a file with the functions listed in `bin/providers/__init__.py`, register it there and in the schema's `provider` list.

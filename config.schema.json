@@ -6,7 +6,6 @@
   "type": "object",
   "additionalProperties": false,
   "required": [
-    "site",
     "schedule",
     "window",
     "repos"
@@ -15,10 +14,15 @@
     "$schema": {
       "type": "string"
     },
+    "provider": {
+      "description": "Where the queries run. Datadog is the only provider today; leave it out for Datadog.",
+      "enum": [
+        "datadog"
+      ]
+    },
     "site": {
-      "description": "Datadog site, such as datadoghq.com or datadoghq.eu.",
-      "type": "string",
-      "pattern": "^[a-z0-9.-]+$"
+      "description": "Datadog only: the site the queries live on, such as datadoghq.com or datadoghq.eu.",
+      "type": "string"
     },
     "schedule": {
       "description": "When scheduled runs happen: five cron fields.",
@@ -92,10 +96,26 @@
       "additionalProperties": false,
       "properties": {
         "watch": {
-          "enum": ["", "1m", "5m", "15m", "30m", "1h", "4h", "12h", "1d", "7d"]
+          "enum": [
+            "",
+            "1m",
+            "5m",
+            "15m",
+            "30m",
+            "1h",
+            "4h",
+            "12h",
+            "1d",
+            "7d"
+          ]
         },
         "pull_requests": {
-          "enum": ["today", "3d", "week", "month"]
+          "enum": [
+            "today",
+            "3d",
+            "week",
+            "month"
+          ]
         }
       }
     },
@@ -202,7 +222,7 @@
           "minLength": 1
         },
         "priority": {
-          "description": "How urgent: 1 (High), 2 (Medium), 3 (Low), 4 or 5, as Datadog's P1 to P5.",
+          "description": "How urgent: 1 (High), 2 (Medium), 3 (Low), 4 or 5. The pane has five levels, each with its own icon.",
           "type": "integer",
           "minimum": 1,
           "maximum": 5

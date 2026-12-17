@@ -15,6 +15,7 @@ from unittest import mock
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'bin'))
 
 import on_my_watch as w  # noqa: E402
+from providers import datadog as dd, tools  # noqa: E402
 
 w.download = lambda url: (f'picture of {url}'.encode(), 'image/png')  # no network in tests
 
@@ -98,7 +99,7 @@ def fake_gh(prs, closed=None):
 class Query(unittest.TestCase):
     def test_a_query_runs_exactly_as_written_and_gives_one_number(self):
         pup = FakePup(now={'data': [{'attributes': {'compute': {'c0': 40}}}, {'attributes': {'compute': {'c0': 2}}}]})
-        found = w.measure({'source': 'traces', 'query': 'service:x env:production status:error'}, pup)
+        found = dd.measure({'source': 'traces', 'query': 'service:x env:production status:error'}, pup)
         self.assertEqual(found, 42)
         self.assertEqual(pup.calls[0][pup.calls[0].index('--query') + 1], 'service:x env:production status:error')
         self.assertNotIn('--group-by', pup.calls[0])
@@ -106,11 +107,11 @@ class Query(unittest.TestCase):
     def test_metrics_are_reduced_over_every_point_of_the_window(self):
         pup = FakePup(now={'series': [{'pointlist': [[1, 1], [2, None], [3, 5]]}, {'pointlist': [[1, 3]]}]})
         q = {'source': 'metrics', 'query': 'sum:aws.lambda.errors{functionname:x}.as_count()', 'reduce': 'max'}
-        self.assertEqual(w.measure(q, pup), 5)
+        self.assertEqual(dd.measure(q, pup), 5)
         self.assertEqual(pup.calls[0][pup.calls[0].index('--query') + 1], 'sum:aws.lambda.errors{functionname:x}.as_count()')
 
     def test_metrics_reduce_defaults_to_average(self):
-        self.assertEqual(w.reduce([2, 4, None]), 3)
+        self.assertEqual(dd.reduce([2, 4, None]), 3)
 
     def test_queries_differing_only_in_their_service_are_counted_in_one_call(self):
         config = {**CONFIG, 'repos': repos(*[(f'acme/{svc}', name, 'Main', [query(q=f'service:{svc} env:production status:error',
@@ -158,14 +159,14 @@ class Alert(unittest.TestCase):
 
 class Format(unittest.TestCase):
     def test_the_alert_line_reads_as_words(self):
-        self.assertEqual(w.describe({'source': 'logs', 'alert': {'above': 19}}), 'above 19')
-        self.assertEqual(w.describe({'source': 'logs', 'alert': {'above': 19, 'below': 500}}), 'above 19, below 500')
-        self.assertEqual(w.describe({'source': 'traces', 'compute': 'percentile(@duration, 95)', 'alert': {'above': 2e9}}), 'above 2.00s')
+        self.assertEqual(w.describe({'source': 'logs', 'alert': {'above': 19}}, dd), 'above 19')
+        self.assertEqual(w.describe({'source': 'logs', 'alert': {'above': 19, 'below': 500}}, dd), 'above 19, below 500')
+        self.assertEqual(w.describe({'source': 'traces', 'compute': 'percentile(@duration, 95)', 'alert': {'above': 2e9}}, dd), 'above 2.00s')
 
     def test_counts_read_as_whole_numbers_and_durations_as_seconds(self):
-        self.assertEqual(w.display({'source': 'logs'}, 72.0), '72')
-        self.assertEqual(w.display({'source': 'metrics'}, 0.256), '0.26')
-        self.assertEqual(w.display({'source': 'traces', 'compute': 'percentile(@duration, 95)'}, 3_700_000_000), '3.70s')
+        self.assertEqual(dd.display({'source': 'logs'}, 72.0), '72')
+        self.assertEqual(dd.display({'source': 'metrics'}, 0.256), '0.26')
+        self.assertEqual(dd.display({'source': 'traces', 'compute': 'percentile(@duration, 95)'}, 3_700_000_000), '3.70s')
 
 
 class Ci(unittest.TestCase):
@@ -210,7 +211,7 @@ class Run(unittest.TestCase):
         self.assertCountEqual(result['errors'], [
             'config.colour: is not a known field',
             "config.repos[0].repo: The GitHub repository as owner/name, such as acme/checkout-api. Got 'Checkout'",
-            'config.repos[1].queries[0].priority: must be 1 (High), 2 (Medium) or 3 (Low)',
+            'config.repos[1].queries[0].priority: must be at least 1',
             'config.repos[1].queries[0].source: must be one of logs, traces, metrics',
             'config.repos[1].queries[0].alert: must not be empty',
             'config.repos[1].queries[1]: Checkout / Production / Half is listed already in this repository',
@@ -239,12 +240,22 @@ class Run(unittest.TestCase):
         self.assertEqual(w.check_config({**CONFIG, 'environments': {'Production': 'Production'}}), ['config.environments.Production: must be an array'])
         self.assertEqual(w.check_config({**CONFIG, 'environments': {'Production': []}}), ['config.environments.Production: must not be empty'])
 
-    def test_a_priority_is_1_2_or_3_and_priorities_can_no_longer_be_set(self):
-        config = {**CONFIG, 'repos': repos(('acme/api', 'API', 'Checkout', [query(priority='high'), query('Other', priority=4, q='b')]))}
+    def test_a_priority_is_1_to_5_and_priorities_can_no_longer_be_set(self):
+        config = {**CONFIG, 'repos': repos(('acme/api', 'API', 'Checkout', [query(priority='high'), query('Other', priority=6, q='b')]))}
         self.assertEqual(w.check_config(config), [
             'config.repos[0].queries[0].priority: must be an integer',
-            'config.repos[0].queries[1].priority: must be 1 (High), 2 (Medium) or 3 (Low)'])
+            'config.repos[0].queries[1].priority: must be 1 (High), 2 (Medium), 3 (Low), 4 or 5'])
         self.assertEqual(w.check_config({**CONFIG, 'priorities': {'1': 'Critical'}}), ['config.priorities: is not a known field'])
+
+    def test_a_config_without_a_provider_is_a_datadog_config(self):
+        from providers import for_config
+        self.assertIs(for_config(CONFIG), dd)
+        self.assertIs(for_config({**CONFIG, 'provider': 'datadog'}), dd)
+
+    def test_the_provider_must_be_known_and_datadog_needs_its_site(self):
+        self.assertEqual(w.check_config({**CONFIG, 'provider': 'nagios'}), ['config.provider: must be one of datadog'])
+        without_site = {k: v for k, v in CONFIG.items() if k != 'site'}
+        self.assertEqual(w.check_config(without_site), ['config.site: is missing (Datadog site, such as datadoghq.com or datadoghq.eu)'])
 
     def test_a_watch_only_repo_is_left_out_of_pull_requests(self):
         config = {**CONFIG, 'repos': [*CONFIG['repos'], {'repo': 'acme/infra', 'name': 'Infra', 'watch_only': True, 'queries': []}]}
@@ -482,7 +493,7 @@ class Parts(unittest.TestCase):
             w.run(config, FakePup(now=total(72)), fake_gh({}), db)  # both over their line
             pup = FakePup(now=total(0))
             at_ten = datetime.datetime(2026, 10, 19, 10, 0)
-            with mock.patch.object(w, 'pup', pup), mock.patch.object(w, 'gh', fake_gh({})), \
+            with mock.patch.object(dd, 'run', pup), mock.patch.object(w, 'gh', fake_gh({})), \
                     mock.patch.object(w, 'scheduled_now', return_value=at_ten):
                 w.main(['run', '--if-due', '--home', home])
             latest = w.latest(db)
@@ -521,7 +532,7 @@ class Parts(unittest.TestCase):
                 w.run(config, FakePup(), fake_gh({}), db)
             run.reset_mock()
             woke = local + datetime.timedelta(minutes=12)
-            with mock.patch.object(w, 'scheduled_now', return_value=woke), mock.patch.object(w, 'pup', FakePup()), \
+            with mock.patch.object(w, 'scheduled_now', return_value=woke), mock.patch.object(dd, 'run', FakePup()), \
                     mock.patch.object(w, 'gh', fake_gh({})), mock.patch.object(w, 'now_iso', return_value=(last + datetime.timedelta(minutes=12)).isoformat()):
                 w.main(['run', '--if-due', '--home', home])
                 w.main(['run', '--if-due', '--home', home])  # woken again in the same minute: already done
@@ -737,7 +748,7 @@ class Setup(unittest.TestCase):
         with tempfile.TemporaryDirectory() as home:
             result = self.run_once(home, pup, fake_gh({}))
         self.assertEqual(len(calls), 1)
-        self.assertEqual(result['setup'], [{'tool': 'pup', 'need': 'install', 'fix': w.FIXES['pup']['install']}])
+        self.assertEqual(result['setup'], [{'tool': 'pup', 'need': 'install', 'fix': tools.FIXES['pup']['install']}])
         self.assertEqual((result['status'], result['errors']), ('failed', []))
 
     def test_a_signed_out_gh_still_leaves_the_queries_running(self):
@@ -757,7 +768,7 @@ class Wrappers(unittest.TestCase):
     def test_a_missing_tool_asks_for_an_install(self):
         with mock.patch('subprocess.run', side_effect=FileNotFoundError):
             with self.assertRaises(w.SetupNeeded) as pup:
-                w.pup(['logs'])
+                dd.run(['logs'])
             with self.assertRaises(w.SetupNeeded) as gh:
                 w.gh(['pr'])
         self.assertEqual((pup.exception.tool, pup.exception.need), ('pup', 'install'))
@@ -766,7 +777,7 @@ class Wrappers(unittest.TestCase):
     def test_an_auth_failure_asks_for_a_sign_in(self):
         with mock.patch('subprocess.run', return_value=finished(1, err='Error: 401 Unauthorized')), mock.patch('time.sleep'):
             with self.assertRaises(w.SetupNeeded) as pup:
-                w.pup(['logs'])
+                dd.run(['logs'])
         with mock.patch('subprocess.run', return_value=finished(1, err='To get started with GitHub CLI, please run:  gh auth login')):
             with self.assertRaises(w.SetupNeeded) as gh:
                 w.gh(['pr'])
@@ -775,18 +786,18 @@ class Wrappers(unittest.TestCase):
     def test_a_sign_in_failure_keeps_what_the_tool_said(self):
         with mock.patch('subprocess.run', return_value=finished(1, err='Error: 401 Unauthorized: token expired at 11:30')), mock.patch('time.sleep'):
             with self.assertRaises(w.SetupNeeded) as pup:
-                w.pup(['logs'])
+                dd.run(['logs'])
         self.assertEqual(pup.exception.detail, 'Error: 401 Unauthorized: token expired at 11:30')
 
     def test_pup_tries_once_more_when_a_parallel_call_was_renewing_its_token(self):
         answers = [finished(1, err='Error: 401 Unauthorized'), finished(0, out='{"ok": true}')]
         with mock.patch('subprocess.run', side_effect=answers), mock.patch('time.sleep'):
-            self.assertEqual(w.pup(['logs']), {'ok': True})
+            self.assertEqual(dd.run(['logs']), {'ok': True})
 
     def test_pup_waits_out_the_rate_limit_then_returns_its_json(self):
         answers = [finished(1, err='429 Too many requests, reset: 2'), finished(0, out='note\n{"ok": true}')]
         with mock.patch('subprocess.run', side_effect=answers), mock.patch('time.sleep') as sleep:
-            self.assertEqual(w.pup(['logs']), {'ok': True})
+            self.assertEqual(dd.run(['logs']), {'ok': True})
         sleep.assert_called_once_with(3)
 
     def test_gh_tries_again_once_when_github_has_a_hiccup(self):
@@ -797,7 +808,7 @@ class Wrappers(unittest.TestCase):
     def test_any_other_failure_is_an_error_with_the_tools_message(self):
         with mock.patch('subprocess.run', return_value=finished(1, err='bad query syntax')):
             with self.assertRaisesRegex(RuntimeError, 'bad query syntax'):
-                w.pup(['logs'])
+                dd.run(['logs'])
 
 
 class ConfigEdit(unittest.TestCase):
@@ -885,7 +896,7 @@ class History(unittest.TestCase):
         with tempfile.TemporaryDirectory() as home:
             with open(os.path.join(home, 'config.json'), 'w') as file:
                 json.dump(CONFIG, file)
-            with mock.patch.object(w, 'pup', signed_out), mock.patch.object(w, 'gh', fake_gh({})):
+            with mock.patch.object(dd, 'run', signed_out), mock.patch.object(w, 'gh', fake_gh({})):
                 line = w.main(['run', 'watch', '--home', home])
             [run] = w.history(os.path.join(home, 'history.db'))
         reason = 'Sign in to Datadog: pup auth login (Error: 401 Unauthorized)'
@@ -925,7 +936,7 @@ class Cli(unittest.TestCase):
         self.assertEqual(json.loads(out), {})
 
     def test_a_window_can_be_minutes_hours_or_days(self):
-        self.assertEqual(w.window_args('15m'), ['--from', '15m', '--to', 'now'])
+        self.assertEqual(dd.window_args('15m'), ['--from', '15m', '--to', 'now'])
         self.assertEqual(w.seconds('7d'), 7 * 86400)
 
     def test_a_bad_window_stops_the_run_before_any_query(self):

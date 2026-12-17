@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Runs your saved Datadog queries through pup and lists open pull requests through gh. No AI calls.
+"""Runs your saved observability queries through a provider (Datadog today) and lists open pull requests through gh. No AI calls.
 
 on_my_watch.py run [watch|pull_requests]   runs every query (or one part) and stores the result in ~/.on-my-watch/history.db
 on_my_watch.py latest   prints the newest stored result as JSON ({} before the first run)
@@ -22,15 +22,11 @@ import time
 import urllib.parse
 import urllib.request
 
+from providers import DEFAULT as DEFAULT_PROVIDER, PROVIDERS, for_config
+from providers.tools import SetupNeeded, call
+
 HOME = os.path.expanduser('~/.on-my-watch')
 PLUGIN = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-REDUCERS = {
-    'avg': lambda v: sum(v) / len(v),
-    'sum': sum,
-    'max': max,
-    'min': min,
-    'last': lambda v: v[-1],
-}
 # Every PR a search finds, page by page. 50 a page: at 100, GitHub's answer timed out (HTTP 502) across 14 repos.
 # 100 is the most GitHub allows for reviews and review requests on one PR.
 SEARCH = '''query($q: String!, $endCursor: String) {
@@ -57,54 +53,6 @@ CLOSED_DAYS = 30
 ROLLUP = {'SUCCESS': 'passing', 'FAILURE': 'failing', 'ERROR': 'failing', 'PENDING': 'running', 'EXPECTED': 'running'}
 REVIEWS = {'APPROVED': 'approved', 'CHANGES_REQUESTED': 'changes'}
 FAILED = {'FAILURE', 'ERROR', 'TIMED_OUT', 'CANCELLED', 'ACTION_REQUIRED', 'STARTUP_FAILURE'}
-# The tools are the user's to install and sign in to; a run only says how.
-FIXES = {
-    'pup': {'install': 'Install pup, the Datadog CLI, and put it on your PATH', 'login': 'Sign in to Datadog: pup auth login'},
-    'gh': {'install': 'Install gh, the GitHub CLI: https://cli.github.com', 'login': 'Sign in to GitHub: gh auth login'},
-}
-SIGNED_OUT = re.compile(r'\b40[13]\b|unauthori[sz]ed|auth login|not logged in|expired', re.I)
-
-
-class SetupNeeded(Exception):
-    """pup or gh is missing (need 'install') or signed out (need 'login')."""
-
-    def __init__(self, tool, need, detail=''):
-        super().__init__(FIXES[tool][need])
-        self.tool, self.need, self.detail = tool, need, detail  # detail: what the tool itself said, kept for History
-
-
-def call(tool, args, timeout):
-    try:
-        done = subprocess.run([tool, *args], capture_output=True, text=True, timeout=timeout)
-    except FileNotFoundError:
-        raise SetupNeeded(tool, 'install') from None
-    if done.returncode != 0 and SIGNED_OUT.search(done.stdout + done.stderr):
-        raise SetupNeeded(tool, 'login', (done.stdout + done.stderr).strip()[-400:])
-    return done
-
-
-def pup(args):
-    """Runs pup and returns its JSON, waiting out Datadog's rate limit up to three times."""
-    for attempt in range(4):
-        try:
-            done = call('pup', ['--no-agent', *args], 120)
-        except SetupNeeded as needed:
-            if needed.need != 'login':
-                raise
-            # Parallel calls race to renew pup's hourly token; the ones that lose see 401 while it renews.
-            time.sleep(2)
-            done = call('pup', ['--no-agent', *args], 120)
-        out = done.stdout + done.stderr
-        if done.returncode != 0 and 'Too many requests' in out and attempt < 3:
-            reset = re.search(r'reset: (\d+)', out)
-            time.sleep(min(int(reset.group(1)) + 1, 30) if reset else 10)
-            continue
-        if done.returncode != 0:
-            raise RuntimeError(out.strip()[-400:])
-        return json.loads(done.stdout[done.stdout.index('{'):])
-    raise RuntimeError('rate limited')
-
-
 def gh(args):
     done = call('gh', args, 60)
     if done.returncode != 0 and re.search(r'\b50[234]\b|unexpected end of JSON', done.stderr):
@@ -124,94 +72,6 @@ def seconds(window):
     return int(window[:-1]) * UNITS[window[-1]]
 
 
-def window_args(window):
-    """pup's --from/--to for the window ending now."""
-    return ['--from', window, '--to', 'now']
-
-
-def reduce(values, how='avg'):
-    values = [v for v in values if v is not None]
-    return REDUCERS[how](values) if values else 0
-
-
-def count_of(attrs):
-    return float((attrs.get('compute') or attrs.get('computes') or {}).get('c0') or 0)
-
-
-def rows(response):
-    data = response.get('data')
-    return (data.get('buckets') if isinstance(data, dict) else data) or []
-
-
-def aggregate(source, query, compute, span, group=None, limit=None):
-    """pup's logs or traces aggregate for one query; grouped by a field when group is given."""
-    command = ['logs', 'aggregate', '--storage', 'indexes'] if source == 'logs' else ['traces', 'aggregate']
-    grouping = ['--group-by', group] if group else []
-    # pup's traces aggregate takes no --limit.
-    limited = ['--limit', str(limit)] if limit and source == 'logs' else []
-    return [*command, '--query', query, '--compute', compute, *grouping, *limited, *span]
-
-
-def measure(query, run_pup, window='1h'):
-    """The query's value over the window: one number, the query run exactly as written."""
-    span = window_args(window)
-    if query['source'] == 'metrics':
-        response = run_pup(['metrics', 'query', '--query', query['query'], *span])
-        return reduce([p[1] for s in response.get('series') or [] for p in s.get('pointlist') or []], query.get('reduce', 'avg'))
-    response = run_pup(aggregate(query['source'], query['query'], query.get('compute', 'count'), span))
-    return sum(count_of(row.get('attributes', row)) for row in rows(response))
-
-
-SLOT = '\x00service\x00'
-ENV_SLOT = '\x00env\x00'
-NAMED = re.compile(r'(?<!\S)service:([^\s()"]+)(?!\S)')
-ENV = re.compile(r'(?<!\S)env:([^\s()"]+)(?!\S)')
-TRACE_GROUPS = 10  # what pup's traces aggregate returned at most when tried
-# Datadog's own limit: 10 log aggregate calls each 10 seconds.
-AT_ONCE = 10
-
-
-def shape(query):
-    """Queries that differ only in the one `service:<name>` they name, and for logs the one `env:<name>`, can be counted
-    in one call grouped by those fields: (key shared by them, this query's (service, env)). env is None when it
-    stays in the query: traces group by one field only. None for a metric, or a query naming no single service."""
-    if query['source'] == 'metrics':
-        return None
-    services = NAMED.findall(query['query'])
-    if len(services) != 1:
-        return None
-    template = NAMED.sub(f'service:{SLOT}', query['query'])
-    envs = ENV.findall(query['query']) if query['source'] == 'logs' else []
-    env = envs[0] if len(envs) == 1 else None
-    if env:
-        template = ENV.sub(f'env:{ENV_SLOT}', template)
-    return (query['source'], template, query.get('compute', 'count')), (services[0], env)
-
-
-def measure_together(shared, members, run_pup, window):
-    """A query many services (and envs) share, counted for all of them at once: {(service, env): number}. Datadog allows
-    few aggregate calls a second (10 per 10s for logs, 5 a minute for traces), so one call per query soon waits on it."""
-    source, template, compute = shared
-    span = window_args(window)
-    services = sorted({service for service, _ in members})
-    envs = sorted({env for _, env in members if env})
-    any_of = lambda names: '(' + ' OR '.join(f'"{name}"' for name in names) + ')'
-    group = 'service,env' if envs else 'service'
-    # Traces return at most TRACE_GROUPS groups a call; logs take a limit as large as needed.
-    size = TRACE_GROUPS if source == 'traces' else len(services)
-    values = {member: 0.0 for member in members}
-    for start in range(0, len(services), size):
-        batch = services[start:start + size]
-        query = template.replace(SLOT, any_of(batch)).replace(ENV_SLOT, any_of(envs))
-        for row in rows(run_pup(aggregate(source, query, compute, span, group, max(len(batch), len(envs), 10)))):
-            attrs = row.get('attributes', row)
-            by = attrs.get('by') or {}
-            member = (by.get('service'), by.get('env') if envs else None)
-            if member in values:
-                values[member] += count_of(attrs)
-    return values
-
-
 def alerts(rule, now):
     """True when every condition the rule sets holds; a rule with none never alerts."""
     checks = []
@@ -222,31 +82,14 @@ def alerts(rule, now):
     return bool(checks) and all(checks)
 
 
-def display(query, value):
-    if query['source'] == 'traces' and '@duration' in query.get('compute', ''):
-        return f'{value / 1e9:.2f}s'  # span durations are in nanoseconds
-    return str(int(value)) if float(value).is_integer() else f'{value:.2f}'
-
-
-def describe(query):
+def describe(query, provider):
     """The alert line in words, as the entry shows it: `above 5`."""
     rule, parts = query.get('alert', {}), []
     if 'above' in rule:
-        parts.append(f"above {display(query, rule['above'])}")
+        parts.append(f"above {provider.display(query, rule['above'])}")
     if 'below' in rule:
-        parts.append(f"below {display(query, rule['below'])}")
+        parts.append(f"below {provider.display(query, rule['below'])}")
     return ', '.join(parts)
-
-
-def link(site, query, span_ms):
-    """The query in Datadog, pinned to the window the run checked."""
-    app = f'https://app.{site}'
-    pinned = f'&from_ts={span_ms[0]}&to_ts={span_ms[1]}&live=false'
-    if query['source'] == 'metrics':
-        # shortcut: opens the metric explorer on the query; check the parameter if Datadog changes it
-        return f"{app}/metric/explorer?exp_query={urllib.parse.quote(query['query'])}{pinned}"
-    path = 'logs' if query['source'] == 'logs' else 'apm/traces'
-    return f"{app}/{path}?query={urllib.parse.quote(query['query'])}{pinned}"
 
 
 SCHEMA = os.path.join(PLUGIN, 'config.schema.json')
@@ -306,7 +149,9 @@ def check_config(config, schema=None):
                 walk(item, rule.get('items', {}), f'{path}[{index}]')
 
     walk(config, schema, 'config')
-    # Beyond what JSON Schema says: a query's priority 1 to 5, Datadog's P1 to P5; a repository listed once, and within it a service, env
+    if config.get('provider', DEFAULT_PROVIDER) in PROVIDERS and isinstance(config, dict):
+        found += for_config(config).check(config)
+    # Beyond what JSON Schema says: a query's priority 1 to 5; a repository listed once, and within it a service, env
     # and label together once.
     repos = config.get('repos') if isinstance(config.get('repos'), list) else []
     for index, repo in enumerate(repos):
@@ -315,7 +160,7 @@ def check_config(config, schema=None):
                 continue
             given, where = query['priority'], f'config.repos[{index}].queries[{at}].priority'
             number = isinstance(given, int) and not isinstance(given, bool)
-            if number and not 1 <= given <= MAX_PRIORITY:
+            if number and given > MAX_PRIORITY:  # the schema reports one below 1
                 found.append(f'{where}: must be 1 (High), 2 (Medium), 3 (Low), 4 or 5')
     for index, repo in enumerate(repos):
         if not isinstance(repo, dict):
@@ -329,8 +174,9 @@ def check_config(config, schema=None):
     return found
 
 
-PRIORITY_NAMES = ['High', 'Medium', 'Low']  # priority 1, 2 and 3, the most urgent first; 4 and 5 are shown as P4 and P5
-MAX_PRIORITY = 5  # Datadog's monitor priorities run P1 to P5
+# The pane's scale, the most urgent first: five levels, each with its own icon. Names past Low are shown as P4 and P5.
+PRIORITY_NAMES = ['High', 'Medium', 'Low']
+MAX_PRIORITY = 5
 
 
 def urgency(config, priority):
@@ -423,8 +269,9 @@ def pull_requests(services, run_gh, setup, avatars, closed_since):
     return sorted(found, key=lambda pr: pr['closedAt'] or pr['updatedAt'], reverse=True), errors, viewer
 
 
-def watch(config, run_pup, before=None, due=None):
+def watch(config, run_query, before=None, due=None):
     """The observability part: every query of every entry, run as written, against its alert line."""
+    provider = for_config(config)
     window = config.get('window', '1h')
     end_ms = int(time.time()) * 1000  # whole seconds, so the stored span and the links' from_ts/to_ts agree
     span_ms = (end_ms - seconds(window) * 1000, end_ms)
@@ -436,30 +283,30 @@ def watch(config, run_pup, before=None, due=None):
 
     sharing = {}
     for *_, query in entries:
-        if shape(query):
-            key, member = shape(query)
+        if provider.shape(query):
+            key, member = provider.shape(query)
             sharing.setdefault(key, set()).add(member)
 
     # Every count the run needs, asked for at once: one call per shared query, one per query on its own.
     wanted = {}
     for *_, query in entries:
-        found = shape(query)
+        found = provider.shape(query)
         if found and len(sharing[found[0]]) >= 2:
             key = found[0]
-            wanted[key] = lambda key=key: measure_together(key, sharing[key], run_pup, window)
+            wanted[key] = lambda key=key: provider.measure_together(key, sharing[key], run_query, window)
         else:
-            wanted[id(query)] = lambda query=query: measure(query, run_pup, window)
+            wanted[id(query)] = lambda query=query: provider.measure(query, run_query, window)
 
     def fetch(job):
         try:
             return job()
         except Exception as error:  # every query sharing the call fails alike, without calling again
             return error
-    with concurrent.futures.ThreadPoolExecutor(AT_ONCE) as pool:
+    with concurrent.futures.ThreadPoolExecutor(provider.AT_ONCE) as pool:
         counted = dict(zip(wanted, pool.map(fetch, wanted.values())))
 
     def count(query):
-        found = shape(query)
+        found = provider.shape(query)
         shared = found and len(sharing[found[0]]) >= 2
         answer = counted[found[0] if shared else id(query)]
         if isinstance(answer, Exception):
@@ -467,7 +314,7 @@ def watch(config, run_pup, before=None, due=None):
         return answer[found[1]] if shared else answer
 
     for repo, name, service, query in entries:
-        if setup:  # pup can't run; every other query would fail the same way
+        if setup:  # the provider's tool can't run; every other query would fail the same way
             break
         attempted += 1
         rule = query['alert']
@@ -483,14 +330,14 @@ def watch(config, run_pup, before=None, due=None):
         if alerts(rule, now):
             rank, shown = urgency(config, query['priority'])
             problems.append({'name': name, 'repo': repo, 'service': service, 'env': query['env'], 'label': query['label'],
-                             'priority': rank, 'priorityName': shown, 'source': query['source'], 'value': display(query, now), 'raw': now, 'threshold': rule.get('above'),
-                             'alert': describe(query), 'link': link(config['site'], query, span_ms), 'query': query['query'],
+                             'priority': rank, 'priorityName': shown, 'source': query['source'], 'value': provider.display(query, now), 'raw': now, 'threshold': rule.get('above'),
+                             'alert': describe(query, provider), 'link': provider.link(config, query, span_ms), 'query': query['query'],
                              # false keeps the entry in the pane only; left out, it notifies
                              'notify': query.get('notify', True) is not False})
 
     problems += [p for p in (before or {}).get('problems', [])
                  if (p.get('repo'), p.get('service'), p['env'], p['label']) in resting]
-    if setup:  # pup couldn't run: keep what the last run found, or the next good run would notify it all again
+    if setup:  # the provider's tool couldn't run: keep what the last run found, or the next good run would notify it all again
         problems = list((before or {}).get('problems', []))
     # Most urgent first.
     problems.sort(key=lambda p: (p['priority'], p['name'], p['env'], p['service'], p['label']))
@@ -535,7 +382,8 @@ def pull_requests_part(config, run_gh, before=None, due=None):
             'pullRequests': found, 'prErrors': errors, 'avatarUrls': avatars, 'viewer': viewer or (before or {}).get('viewer')}, setup
 
 
-PARTS = {'watch': ('pup', watch), 'pull_requests': ('gh', pull_requests_part)}
+# part -> (the tool it needs, as a function of the config, and what runs it)
+PARTS = {'watch': (lambda config: for_config(config).TOOL, watch), 'pull_requests': (lambda config: 'gh', pull_requests_part)}
 EMPTY = {'checkedAt': None, 'window': None, 'status': 'ok', 'errors': [], 'problems': [],
          'prsCheckedAt': None, 'pullRequests': [], 'prErrors': [], 'setup': []}
 
@@ -548,20 +396,20 @@ def now_iso():
     return datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='seconds')
 
 
-def run(config, run_pup, run_gh, db_path, parts=frozenset(PARTS), notify=None, due=None):
+def run(config, run_query, run_gh, db_path, parts=frozenset(PARTS), notify=None, due=None):
     """Runs the given parts and stores them over the last result, so a part left out keeps its last values."""
     before = latest(db_path)
     broken = check_config(config)
     if broken:  # nothing runs on a config that breaks the schema; the panes say where
         updates = {'status': 'failed', 'errors': broken, 'prErrors': broken, 'checkedAt': now_iso()}
         return store(db_path, updates, config.get('historyDays', 30) if isinstance(config.get('historyDays'), int) else 30)
-    tools, updates, needs = {'pup': run_pup, 'gh': run_gh}, {}, []
+    runners, updates, needs = {for_config(config).TOOL: run_query, 'gh': run_gh}, {}, []
     for part in parts:
         tool, check = PARTS[part]
-        fields, setup = check(config, tools[tool], before, due)
+        fields, setup = check(config, runners[tool(config)], before, due)
         updates.update(fields)
         needs += [{'tool': n.tool, 'need': n.need, 'fix': str(n), **({'detail': n.detail} if n.detail else {})} for n in setup]
-    result = store(db_path, updates, config.get('historyDays', 30), {PARTS[part][0] for part in parts}, needs)
+    result = store(db_path, updates, config.get('historyDays', 30), {PARTS[part][0](config) for part in parts}, needs)
     if 'pull_requests' in parts:
         keep_avatars(db_path, result.get('avatarUrls') or {})
     for note in critical(config, before, result, parts, quiet_entries(os.path.dirname(db_path))):
@@ -1014,7 +862,7 @@ def main(argv=None):
         seconds(args.window)  # a bad window stops here, before any query runs
         config['window'] = args.window
     enabled = {part for part in PARTS if config.get('panes', {}).get(part, True)}
-    r = run(config, pup, gh, db, parts=({args.part} if args.part else set(PARTS)) & enabled, due=due)
+    r = run(config, for_config(config).run, gh, db, parts=({args.part} if args.part else set(PARTS)) & enabled, due=due)
     # One line for the log: the pane reads results from the database, not from this output.
     count = lambda n, word: f"{n} {word}{'' if n == 1 else 's'}"
     why = failure(r)
