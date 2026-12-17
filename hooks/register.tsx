@@ -1,6 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { Register } from 'claude-code'
 
+import { makeKit, type ColorRole, type Kit, type Tone } from './kit'
 import type { Part, Problem, PullRequest, Result } from '../types'
 
 // Two panes, so the app can place and size them apart; each can be turned off in the config.
@@ -13,6 +14,8 @@ const CONFIG_PANE = { id: 'on-my-watch-config', title: 'Config' } as const
 // A desktop app can start with a short PATH; these are where pup and gh usually live on macOS and Linux.
 const TOOL_DIRS = '/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin'
 
+// The dropdown whose menu is open, by id; empty for none.
+const openMenu = atom({ plugin: 'on-my-watch', key: 'openMenu' } as const, '')
 const result = atom({ plugin: 'on-my-watch', key: 'result' } as const, null)
 const running = atom({ plugin: 'on-my-watch', key: 'running' } as const, null)
 const runningSince = atom({ plugin: 'on-my-watch', key: 'runningSince' } as const, null)
@@ -130,8 +133,6 @@ const SHORT_FIELDS: Record<string, number> = { window: 12, historyDays: 8 }
 
 // A query's priority: 1, 2 or 3, the most urgent first.
 const PRIORITY_NAMES = ['High', 'Medium', 'Low']
-// The mod's own accent: section icons, chevrons and the new mark, in Claude's orange.
-const ACCENT = 'accent' as const
 // The rows whose field the schema requires, by row key: their labels carry a red asterisk.
 const REQUIRED = new Set(['site', 'window', 'field:repo', 'field:name',
   'field:service', 'field:label', 'field:env', 'field:priority', 'field:source', 'field:query', 'field:line'])
@@ -147,11 +148,6 @@ const STATES = [
   { value: 'merged', label: 'Merged' },
   { value: 'closed', label: 'Closed' },
 ] as const
-
-// A box drawn before a label: the engine has no checkbox element.
-function checkbox(ui: any, look: Look, key: string, label: string, checked: boolean, toggle: () => unknown, hotkey?: string) {
-  return <ui.Button key={key} plain hotkey={hotkey ? look.hotkey(hotkey) : undefined} label={`${checked ? '☑' : '☐'} ${label}`} onPress={toggle} />
-}
 
 // One change to the draft: `set` a JSON value at a dotted path (`+` adds to a list) or `delete` it. Nothing is written.
 function applyEdit(o: any, [action, path, json]: string[]) {
@@ -221,9 +217,10 @@ async function saveSettings($: any, typed: Record<string, string>) {
 }
 
 // The Config pane: the file and what it holds, settings, environments, panes and notifications, and the schedule.
-async function configView($: any, ui: any, look: Look, picker: ReturnType<typeof pickerFor>, narrow = false) {
-  const { Box, Text, Button } = ui
-  const canType = 'Input' in ui
+async function configView($: any, k: Kit, narrow = false) {
+  const { Box, Text } = k
+  const canType = !!k.Input
+  const open = await read($, openMenu)
   const dirtyDraft = await read($, configDraft)
   const doc = (dirtyDraft ?? (await read($, configDoc))) as any
   const readAt = await read($, configReadAt)
@@ -233,33 +230,24 @@ async function configView($: any, ui: any, look: Look, picker: ReturnType<typeof
   const custom = await read($, customFor)
   const draft = await read($, cronDraft)
   const changes = await read($, settingsDraft)
-  const when = (iso: string) => (day(iso) === 'Today' ? time(iso) : `${day(iso)} ${time(iso)}`)
   // The environments the config's queries already use, for the query form's dropdown.
   const environments = environmentList(doc)
+  const picker = (id: string, letter: string | undefined, options: readonly { value: string; label: string }[], value: string, set: (v: string) => unknown) =>
+    pick(k, $, open, id, options, value, set, letter)
 
-  // A section as a card: its icon and name, its actions at the right, then what it holds.
-  const card = (key: string, icon: IconName, text: string, right: unknown, ...body: unknown[]) => (
-    <Box key={`card:${key}`} flexDirection="column" rowGap={1} borderStyle="round" borderColor="subtle" paddingX={1}>
-      <Box key={`h:${key}`} flexDirection="row" justifyContent="space-between" alignItems="center" columnGap={2} flexWrap="wrap">
-        {/* The icon is decoration here: the terminal writes no word for it, the title says it. */}
-        <Box flexDirection="row" alignItems="center" columnGap={1}>{look.icon(icon, ACCENT, text, '')}<Text bold>{text}</Text></Box>
-        {right}
-      </Box>
-      {body}
-    </Box>
-  )
+  // A section: its icon and name, its actions at the right, then what it holds.
+  const section = (key: string, icon: string, title: string, trailing: unknown, ...body: unknown[]) =>
+    k.Section({ id: `card:${key}`, title, icon, trailing, children: <Box key={`body:${key}`} flexDirection="column" rowGap={1}>{body}</Box> })
   // A group's name inside a form, dim, above the fields it heads.
   const group = (key: string, text: string) => <Box key={`group:${key}`} marginTop={1}><Text dimColor>{text}</Text></Box>
   // A labelled line: every label takes the same width, so the fields after them line up.
-  // Narrow: the label above its field, so the field and its hint get the whole width.
-  const row = (key: string, label: string, ...control: unknown[]) => (
-    <Box key={`row:${key}`} flexDirection={narrow ? 'column' : 'row'} alignItems={narrow ? 'stretch' : 'center'} columnGap={1}>
-      <Box key={`label:${key}`} width={narrow ? undefined : LABEL_WIDTH} flexShrink={0} flexDirection="row">
-        <Text dimColor>{label}</Text>{REQUIRED.has(key) && <Text key={`required:${key}`} color="error"> *</Text>}
-      </Box>
-      <Box flexDirection="row" flexGrow={1} minWidth={0} columnGap={2} alignItems="center" flexWrap="wrap">{control}</Box>
-    </Box>
-  )
+  const row = (key: string, label: string, hint: string | undefined, ...control: unknown[]) =>
+    k.Field({
+      id: `row:${key}`, label, required: REQUIRED.has(key), hint, labelWidth: LABEL_WIDTH,
+      children: <Box key={`control:${key}`} flexDirection="row" flexGrow={1} minWidth={0} columnGap={2} alignItems="center" flexWrap="wrap">{control}</Box>,
+    })
+  const chip = (id: string, label: string, active: boolean, onToggle: () => unknown, letter?: string) => ({ id, label, active, onToggle, letter })
+  const toggle = (path: string, label: string, on: boolean) => chip(`set:${path}`, label, on, () => saveConfig($, ['set', path, String(!on)]))
 
   // The schedule builder for one entry ('' is every query): each change saves the cron line it makes.
   const cronPicker = (entry: string, cron: string, extra: { value: string; label: string }[] = [], same = false) => {
@@ -268,7 +256,7 @@ async function configView($: any, ui: any, look: Look, picker: ReturnType<typeof
       const from = readBuild(cron) ?? WORK
       return (
         <Box key={`picker:${entry}`} flexDirection="row">
-          {picker(`cron:${entry}`, '', [...extra, ...EVERY, CUSTOM], 'default', (v: string) => (v === CUSTOM.value
+          {picker(`cron:${entry}`, undefined, [...extra, ...EVERY, CUSTOM], 'default', (v: string) => (v === CUSTOM.value
             ? Promise.all([update($, customFor, () => entry), update($, cronDraft, () => cron)])
             : v === 'default' ? null : setSchedule($, cronOfBuild({ ...from, every: v as Build['every'] }), entry)))}
         </Box>
@@ -277,63 +265,64 @@ async function configView($: any, ui: any, look: Look, picker: ReturnType<typeof
     const built = custom === entry ? null : readBuild(cron)
     const save = (b: Build) => setSchedule($, cronOfBuild(b), entry)
     const base = built ?? WORK
-    const pick = (v: string) => {
+    const pickEvery = (v: string) => {
       if (v === CUSTOM.value) return Promise.all([update($, customFor, () => entry), update($, cronDraft, () => cron)])
       if (v === 'default') return setSchedule($, v, entry)
       return save({ ...base, every: v as Build['every'] })
     }
-    const hotkey = (k: string) => (entry ? '' : k)
     const daily = built && (built.every === 'once' || built.every === 'twice')
     return (
       <Box key={`picker:${entry}`} flexDirection="column" rowGap={1}>
         <Box flexDirection="row" columnGap={2} alignItems="center" flexWrap="wrap">
-          {picker(`cron:${entry}`, hotkey('c'), [...extra, ...EVERY, CUSTOM], built ? built.every : CUSTOM.value, pick)}
+          {picker(`cron:${entry}`, entry ? undefined : 'cron', [...extra, ...EVERY, CUSTOM], built ? built.every : CUSTOM.value, pickEvery)}
           {built && !daily && !built.allDay && [
             <Text key="from-word" dimColor>from</Text>,
-            picker(`from:${entry}`, '', HOURS, String(built.from), v => save({ ...built, from: Number(v), to: Math.max(built.to, Number(v)) })),
+            picker(`from:${entry}`, undefined, HOURS, String(built.from), v => save({ ...built, from: Number(v), to: Math.max(built.to, Number(v)) })),
             <Text key="to-word" dimColor>to</Text>,
-            picker(`to:${entry}`, '', HOURS, String(built.to), v => save({ ...built, to: Number(v), from: Math.min(built.from, Number(v)) })),
+            picker(`to:${entry}`, undefined, HOURS, String(built.to), v => save({ ...built, to: Number(v), from: Math.min(built.from, Number(v)) })),
           ]}
-          {built && !daily && checkbox(ui, look, `allday:${entry}`, 'All day', built.allDay, () => save({ ...built, allDay: !built.allDay }))}
+          {built && !daily && k.Chips({ id: `allday:${entry}`, chips: [chip('allday', 'All day', built.allDay, () => save({ ...built, allDay: !built.allDay }))] })}
           {daily && [
             <Text key="at-word" dimColor>at</Text>,
-            picker(`at1:${entry}`, '', HOURS, String(built.at[0]), v => save({ ...built, at: [Number(v), built.at[1] ?? 13] })),
+            picker(`at1:${entry}`, undefined, HOURS, String(built.at[0]), v => save({ ...built, at: [Number(v), built.at[1] ?? 13] })),
             ...(built.every === 'twice' ? [<Text key="and-word" dimColor>and</Text>,
-              picker(`at2:${entry}`, '', HOURS, String(built.at[1] ?? 13), v => save({ ...built, at: [built.at[0]!, Number(v)] }))] : []),
+              picker(`at2:${entry}`, undefined, HOURS, String(built.at[1] ?? 13), v => save({ ...built, at: [built.at[0]!, Number(v)] }))] : []),
           ]}
         </Box>
         {built && (
-          <Box flexDirection="row" columnGap={1} alignItems="center" flexWrap="wrap">
-            {WEEK.map(([d, short]) => checkbox(ui, look, `day:${d}:${entry}`, short, built.days.includes(d), () => {
-              const days = built.days.includes(d) ? built.days.filter(x => x !== d) : [...built.days, d]
-              return days.length ? save({ ...built, days }) : null // a schedule needs one day at least
-            }))}
-            <Button key={`work:${entry}`} variant="secondary" label="Use work hours" onPress={() => save({ ...WORK, every: daily ? '1h' : built.every })} />
+          <Box key={`days:${entry}`} flexDirection="row" columnGap={1} alignItems="center" flexWrap="wrap">
+            {k.Chips({
+              id: `days:${entry}`,
+              chips: WEEK.map(([d, short]) => chip(`day:${d}`, short, built.days.includes(d), () => {
+                const days = built.days.includes(d) ? built.days.filter(x => x !== d) : [...built.days, d]
+                return days.length ? save({ ...built, days }) : null // a schedule needs one day at least
+              })),
+            })}
+            {k.Action({ id: `work:${entry}`, label: 'Use work hours', onPress: () => save({ ...WORK, every: daily ? '1h' : built.every }) })}
           </Box>
         )}
         {built && <Box key={`cron-line:${entry}`}><Text dimColor wrap="wrap">{describeBuild(built)}</Text></Box>}
-        {!built && canType && (
-          <ui.Input key={`cron-input:${entry}`} value={custom === entry ? draft : cron} placeholder="0 9-18 * * 1-5"
-            onInput={(v: string) => update($, cronDraft, () => v)} onSubmit={(v: string) => update($, cronDraft, () => v).then(() => saveAll($))} />
-        )}
+        {!built && canType && k.TextField({
+          id: `cron-input:${entry}`, value: custom === entry ? draft : cron, placeholder: '0 9-18 * * 1-5',
+          onChange: (v: string) => update($, cronDraft, () => v), onSubmit: (v: string) => update($, cronDraft, () => v).then(() => saveAll($)),
+        })}
         {!built && <Text dimColor>minute hour day month weekday</Text>}
       </Box>
     )
   }
 
   // A setting's field: typing keeps a draft; submitting it, or Save changes, saves what changed.
-  const setting = (f: typeof SETTINGS[number]) => row(f.path, f.label, canType
-    // A short value gets a short field; the rest take the line.
-    ? <Box key={`fill:set:${f.path}`} {...(SHORT_FIELDS[f.path] ? { width: SHORT_FIELDS[f.path], flexShrink: 0 } : { flexGrow: 1, minWidth: 0 })}>
-      <ui.Input key={`set:${f.path}`} value={changes?.[f.path] ?? f.of(doc)} placeholder={f.hint}
-        onInput={(v: string) => update($, settingsDraft, d => ({ ...(d ?? {}), [f.path]: v }))}
-        onSubmit={(v: string) => update($, settingsDraft, d => ({ ...(d ?? {}), [f.path]: v })).then(() => saveAll($))} />
-    </Box>
-    : <Text>{f.of(doc) || '—'}</Text>,
-  'unit' in f && <Text key={`unit:${f.path}`} dimColor>{f.unit}</Text>)
-  const toggle = (path: string, label: string, on: boolean) => checkbox(ui, look, `set:${path}`, label, on, () => saveConfig($, ['set', path, String(!on)]))
+  const setting = (f: typeof SETTINGS[number], hint?: string) => row(f.path, f.label, hint, canType
+    ? k.TextField({
+      id: `set:${f.path}`, value: changes?.[f.path] ?? f.of(doc), placeholder: f.hint,
+      // A short value gets a short field; the rest take the line.
+      width: SHORT_FIELDS[f.path], unit: 'unit' in f ? f.unit : undefined,
+      onChange: (v: string) => update($, settingsDraft, d => ({ ...(d ?? {}), [f.path]: v })),
+      onSubmit: (v: string) => update($, settingsDraft, d => ({ ...(d ?? {}), [f.path]: v })).then(() => saveAll($)),
+    })
+    : <Text key={`value:${f.path}`}>{f.of(doc) || '—'}</Text>)
 
-  const reload = <Button key="reload-config" variant="secondary" hotkey={look.hotkey('k')} label="Reload" onPress={() => discard($).then(() => readPanes($))} />
+  const reload = k.Action({ id: 'reload', label: 'Reload', letter: 'reload', onPress: () => discard($).then(() => readPanes($)) })
   if (!doc) {
     return (
       <Box flexDirection="column" rowGap={1}>
@@ -345,86 +334,83 @@ async function configView($: any, ui: any, look: Look, picker: ReturnType<typeof
   const repos = (Array.isArray(doc.repos) ? doc.repos : []) as any[]
   const queries = repos.flatMap(r => r?.queries ?? [])
   const envs = environments.length
-  // Settings typed and not saved yet, by the card they sit in: that card gets Save changes.
-  // Unsaved: the draft, settings typed, or a cron line typed.
+  // Unsaved: the draft, settings typed, environment groups, or a cron line typed.
   const groupRows = await read($, envRows)
   const dirty = !!dirtyDraft || !!groupRows || custom !== null || SETTINGS.some(f => changes?.[f.path] !== undefined && changes[f.path]!.trim() !== f.of(doc))
   const saveBar = (
     <Box key="save-bar" flexDirection="row" columnGap={1} alignItems="center" flexWrap="wrap">
       {dirty && [
-        <Text key="unsaved" color="warning">Unsaved changes</Text>,
-        <Button key="discard-config" variant="secondary" label="Discard" onPress={() => discard($)} />,
-        <Button key="save-config" variant="primary" label="Save changes" onPress={() => saveAll($)} />,
+        k.Tag({ id: 'unsaved', text: 'Unsaved changes', tone: 'warning', emphasis: 'plain' }),
+        k.Action({ id: 'discard-config', label: 'Discard', onPress: () => discard($) }),
+        k.Action({ id: 'save-config', label: 'Save changes', primary: true, onPress: () => saveAll($) }),
       ]}
       {reload}
       {/* Repositories and queries are edited in the file: its $schema gives the editor checks and completion. */}
-      <Button key="open-config" variant="secondary" label="Open in editor" onPress={() => openConfig($)} />
+      {k.Action({ id: 'open-config', label: 'Open in editor', icon: 'open-in-editor', onPress: () => openConfig($) })}
     </Box>
   )
-  const saveRow = (_section: string) => null
   const newGroup = await read($, envDraft)
   const stateLine = state && (
     <Box flexDirection="row" columnGap={2} alignItems="center">
       {state.paused
-        ? <Box key="schedule-state" flexDirection="row" columnGap={1} alignItems="center">{look.icon('pause', 'warning', 'paused')}<Text color="warning">{`Paused since ${when(state.paused)}`}</Text></Box>
-        : <Box key="schedule-state" flexDirection="row" columnGap={1} alignItems="center">{look.icon('dot', 'success', 'running')}<Text color="success">Running</Text><Text dimColor>{state.next ? ` · next ${when(state.next)}` : ''}</Text></Box>}
+        ? <Box key="schedule-state" flexDirection="row" columnGap={1} alignItems="center">
+          {k.Icon({ id: 'schedule-paused', name: 'pause', alt: 'paused', role: 'warning' })}
+          {k.Tag({ id: 'paused-since', text: `Paused since ${when(state.paused)}`, tone: 'warning', emphasis: 'plain' })}
+        </Box>
+        : <Box key="schedule-state" flexDirection="row" columnGap={1} alignItems="center">
+          {k.Icon({ id: 'schedule-running', name: 'dot', alt: 'running', role: 'success', glyph: '' })}
+          {k.Tag({ id: 'running', text: 'Running', tone: 'success', emphasis: 'plain' })}
+          {state.next && <Text key="next" dimColor>{`next ${when(state.next)}`}</Text>}
+        </Box>}
       {state.paused
-        ? <Button key="resume" variant="secondary" label="Resume" onPress={() => scheduleCommand($, ['resume'])} />
-        : <Button key="pause" variant="secondary" label="Pause" onPress={() => scheduleCommand($, ['pause'])} />}
+        ? k.Action({ id: 'resume', label: 'Resume', icon: 'play', onPress: () => scheduleCommand($, ['resume']) })
+        : k.Action({ id: 'pause', label: 'Pause', icon: 'pause', onPress: () => scheduleCommand($, ['pause']) })}
     </Box>
   )
   // A refusal can name every query it breaks: the first three say enough.
   const errorLines = saveError ? saveError.split('\n') : []
   return (
     <Box flexDirection="column" rowGap={1}>
-      {card('file', 'logs', 'Config file', saveBar,
+      {section('file', 'log', 'Config file', saveBar,
         <Box key="config-file"><Text dimColor>~/.on-my-watch/config.json</Text></Box>,
-        <Box key="config-counts">
-          <Text dimColor wrap="wrap">{[plural(repos.length, 'repository', 'repositories'), plural(queries.length, 'query', 'queries'), plural(envs, 'environment')].join(' · ')}</Text>
+        <Box key="config-counts" flexDirection="row" flexWrap="wrap" columnGap={2}>
+          {[plural(repos.length, 'repository', 'repositories'), plural(queries.length, 'query', 'queries'), plural(envs, 'environment')].map(t => <Text key={t} dimColor>{t}</Text>)}
         </Box>,
-        <Box key="config-state">
-          <Text color={problems.length ? 'error' : 'success'}>{`${problems.length ? 'not valid' : 'valid'}${readAt ? ` · read ${time(readAt)}` : ''}`}</Text>
+        <Box key="config-state" flexDirection="row" columnGap={2} alignItems="center">
+          {k.Tag({ id: 'valid', text: problems.length ? 'not valid' : 'valid', tone: problems.length ? 'danger' : 'success', emphasis: 'plain' })}
+          {readAt && <Text key="read" dimColor>{`read ${time(readAt)}`}</Text>}
         </Box>,
-        ...problems.slice(0, 3).map((p: string) => <Text key={`problem:${p}`} color="error" wrap="truncate-end">{p}</Text>),
-        errorLines.length > 0 && (
-          <Box key="config-error" flexDirection="column">
-            <Text color="error" bold>Not saved:</Text>
-            {errorLines.slice(0, 3).map((l: string, i: number) => <Text key={`error:${i}`} color="error" wrap="truncate-end">{l}</Text>)}
-            {errorLines.length > 3 && <Text color="error">{`and ${errorLines.length - 3} more`}</Text>}
-          </Box>
-        ))}
+        ...problems.slice(0, 3).map((p: string) => <Text key={`problem:${p}`} color={k.tokens.color.danger} wrap="truncate-end">{p}</Text>),
+        errorLines.length > 0 && k.Notice({
+          id: 'config-error', tone: 'danger', title: 'Not saved:',
+          text: [...errorLines.slice(0, 3), ...(errorLines.length > 3 ? [`and ${errorLines.length - 3} more`] : [])].join('\n'),
+        }))}
 
-      {card('watch', 'metrics', 'General', null,
-        ...SETTINGS.filter(f => f.section === 'watch').flatMap(f => [setting(f),
-          ...(f.path === 'window' ? [row('hint:window-row', '', <Box key="hint:window"><Text dimColor>A number and m, h or d: 15m, 4h, 7d</Text></Box>)] : [])]),
-        saveRow('watch'))}
+      {section('watch', 'settings', 'General', null,
+        ...SETTINGS.filter(f => f.section === 'watch').map(f => setting(f, f.path === 'window' ? 'A number and m, h or d: 15m, 4h, 7d' : undefined)))}
 
       {(() => {
         // Environment groups: each a name and the envs it covers, comma-separated; the panes show it as one.
         const rows = (groupRows ?? Object.entries((doc.environments ?? {}) as Record<string, string[]>).map(([n, m]) => [n, m.join(', ')])) as [string, string][]
         const setRows = (next: [string, string][]) => update($, envRows, () => next)
-        const field = (key: string, value: string, hint: string, onInput: (v: string) => unknown, width?: number) => (
-          <Box key={`fill:${key}`} {...(width ? { width, flexShrink: 0 } : { flexGrow: 1, minWidth: 0 })}>
-            <ui.Input key={key} value={value} placeholder={hint} onInput={onInput} onSubmit={() => saveAll($)} />
-          </Box>
-        )
+        const field = (key: string, value: string, hint: string, onChange: (v: string) => unknown, width?: number) =>
+          k.TextField({ id: key, value, placeholder: hint, width, onChange, onSubmit: () => saveAll($) })
         // On the desktop each group is its name and chips, each taking effect at once; the terminal, which draws no
         // dropdown to pick from, types members as a comma-separated list.
-        const chips = !look.isTerminal
+        const chips = k.can.draw
         const known = [...new Set([...environments.flatMap(([, m]) => m), ...rows.flatMap(([, m]) => list(m))])]
         const change = (next: [string, string][]) => setRows(next).then(() => saveAll($))
-        const removeButton = (i: number) => (
-          <Button key={`env-remove:${i}`} plain dimColor hover={{ color: 'error' }} label="Remove" onPress={() => (chips ? change : setRows)(rows.filter((_, j) => j !== i))} />
-        )
-        const chip = (key: string, text: string, drop: () => unknown) => (
-          <Box key={key} flexDirection="row" columnGap={1} alignItems="center" borderStyle="round" borderColor="subtle" paddingX={1}>
-            <Text>{text}</Text>
-            <Button key={`${key.replace(':', '-remove:')}`} plain dimColor label="×" onPress={drop} />
-          </Box>
-        )
-        return card('envs', 'list', 'Environments', <Text dimColor>Shown as one in Watch</Text>,
+        const removeButton = (i: number) => k.Action({ id: `env-remove:${i}`, label: 'Remove', onPress: () => (chips ? change : setRows)(rows.filter((_, j) => j !== i)) })
+        const members = (i: number, text: string) => k.Chips({
+          id: `env-chips:${i}`,
+          chips: list(text).map(m => ({
+            id: m, label: m, active: true, icon: k.Icon({ id: `env-chip-close:${i}:${m}`, name: 'close', alt: `Remove ${m}` }),
+            onToggle: () => change(rows.map((r, j) => (j === i ? [r[0], list(r[1]).filter(x => x !== m).join(', ')] : r))),
+          })),
+        })
+        return section('envs', 'breakdown', 'Environments', <Text dimColor>Shown as one in Watch</Text>,
           ...(rows.length ? [] : [<Box key="envs-none"><Text dimColor>No groups: each environment shows on its own.</Text></Box>]),
-          ...rows.map(([name, members], i) => chips
+          ...rows.map(([name, text], i) => chips
             ? (
               <Box key={`env-row:${i}`} flexDirection="column" rowGap={1}>
                 <Box flexDirection="row" columnGap={1} alignItems="center" justifyContent="space-between">
@@ -432,8 +418,8 @@ async function configView($: any, ui: any, look: Look, picker: ReturnType<typeof
                   {removeButton(i)}
                 </Box>
                 <Box flexDirection="row" flexWrap="wrap" columnGap={1} rowGap={1} alignItems="center">
-                  {list(members).map(m => chip(`env-chip:${i}:${m}`, m, () => change(rows.map((r, j) => (j === i ? [r[0], list(r[1]).filter(x => x !== m).join(', ')] : r)))))}
-                  {picker(`env-add:${i}`, '', [{ value: '', label: '+ add' }, ...known.filter(k => !list(members).includes(k)).map(k => ({ value: k, label: k }))], '',
+                  {members(i, text)}
+                  {picker(`env-add:${i}`, undefined, [{ value: '', label: '+ add' }, ...known.filter(x => !list(text).includes(x)).map(x => ({ value: x, label: x }))], '',
                     (v: string) => v && change(rows.map((r, j) => (j === i ? [r[0], [...list(r[1]), v].join(', ')] : r))))}
                 </Box>
               </Box>
@@ -446,15 +432,15 @@ async function configView($: any, ui: any, look: Look, picker: ReturnType<typeof
                     {field(`env-group:${i}`, name, 'Name', v => setRows(rows.map((r, j) => (j === i ? [v, r[1]] : r))), ENV_GROUP_WIDTH)}
                     {removeButton(i)}
                   </Box>
-                  {field(`env-members:${i}`, members, 'Production, Canary', v => setRows(rows.map((r, j) => (j === i ? [r[0], v] : r))))}
+                  {field(`env-members:${i}`, text, 'Production, Canary', v => setRows(rows.map((r, j) => (j === i ? [r[0], v] : r))))}
                 </Box>
               )
               : (
                 <Box key={`env-row:${i}`} flexDirection="row" columnGap={1} alignItems="center">
                   {canType ? [
                     field(`env-group:${i}`, name, 'Name', v => setRows(rows.map((r, j) => (j === i ? [v, r[1]] : r))), ENV_GROUP_WIDTH),
-                    field(`env-members:${i}`, members, 'Production, Canary', v => setRows(rows.map((r, j) => (j === i ? [r[0], v] : r)))),
-                  ] : <Text>{`${name}: ${members}`}</Text>}
+                    field(`env-members:${i}`, text, 'Production, Canary', v => setRows(rows.map((r, j) => (j === i ? [r[0], v] : r)))),
+                  ] : <Text>{`${name}: ${text}`}</Text>}
                   {removeButton(i)}
                 </Box>
               )),
@@ -462,64 +448,59 @@ async function configView($: any, ui: any, look: Look, picker: ReturnType<typeof
             <Box key="env-row:new" flexDirection="row" flexWrap="wrap" columnGap={1} rowGap={1} alignItems="center">
               {field('env-group-new', newGroup.name, 'Name, such as Production', v => update($, envDraft, x => ({ ...x, name: v })), ENV_GROUP_WIDTH)}
               {chips
-                ? picker('env-new-first', '', [{ value: '', label: 'Pick an environment' }, ...known.map(k => ({ value: k, label: k }))], list(newGroup.members)[0] ?? '',
+                ? picker('env-new-first', undefined, [{ value: '', label: 'Pick an environment' }, ...known.map(x => ({ value: x, label: x }))], list(newGroup.members)[0] ?? '',
                   (v: string) => update($, envDraft, x => ({ ...x, members: v })))
                 : field('env-members-new', newGroup.members, 'Production, Canary', v => update($, envDraft, x => ({ ...x, members: v })))}
-              <Button key="env-add" variant="primary" label="Add" onPress={async () => {
-                if (!newGroup.name.trim() || !list(newGroup.members).length) return update($, configError, () => 'A group needs a name and at least one environment.')
-                await (chips ? change : setRows)([...rows, [newGroup.name.trim(), newGroup.members]])
-                await update($, envDraft, () => ({ name: '', members: '' }))
-              }} />
+              {k.Action({
+                id: 'env-add', label: 'Add', primary: true, onPress: async () => {
+                  if (!newGroup.name.trim() || !list(newGroup.members).length) return update($, configError, () => 'A group needs a name and at least one environment.')
+                  await (chips ? change : setRows)([...rows, [newGroup.name.trim(), newGroup.members]])
+                  await update($, envDraft, () => ({ name: '', members: '' }))
+                },
+              })}
             </Box>
           ))
       })()}
 
-      {card('prs', 'merged', 'Pull requests', null,
-        ...(look.isTerminal
-          ? [...SETTINGS.filter(f => f.section === 'prs').map(setting),
-            row('hint:bots-row', '', <Box key="hint:bots"><Text dimColor>Separate usernames with commas: dependabot, renovate</Text></Box>)]
+      {section('prs', 'merged', 'Pull requests', null,
+        ...(!k.can.draw
+          ? SETTINGS.filter(f => f.section === 'prs').map(f => setting(f, 'Separate usernames with commas: dependabot, renovate'))
           // On the desktop, a chip per bot; typing a name and Enter adds one.
-          : [row('bots', 'Bots', <Box key="bot-chips" flexDirection="row" flexWrap="wrap" columnGap={1} rowGap={1} alignItems="center">
-            {((doc.bots ?? ['dependabot']) as string[]).map(b => (
-              <Box key={`bot-chip:${b}`} flexDirection="row" columnGap={1} alignItems="center" borderStyle="round" borderColor="subtle" paddingX={1}>
-                <Text>{b}</Text>
-                <Button key={`bot-chip-remove:${b}`} plain dimColor label="×"
-                  onPress={() => saveConfig($, ['set', 'bots', JSON.stringify(((doc.bots ?? ['dependabot']) as string[]).filter(x => x !== b))]).then(() => saveAll($))} />
-              </Box>
-            ))}
-            {canType && <Box key="fill:bot-add" width={16} flexShrink={0}>
-              <ui.Input key="bot-add" value="" placeholder="+ add a bot"
-                onSubmit={(v: string) => v.trim() && saveConfig($, ['set', 'bots', JSON.stringify([...new Set([...((doc.bots ?? ['dependabot']) as string[]), v.trim()])])]).then(() => saveAll($))} />
-            </Box>}
-          </Box>)]),
-        saveRow('prs'))}
+          : [row('bots', 'Bots', undefined,
+            k.Chips({
+              id: 'bot-chips',
+              chips: ((doc.bots ?? ['dependabot']) as string[]).map(b => ({
+                id: b, label: b, active: true, icon: k.Icon({ id: `bot-chip-close:${b}`, name: 'close', alt: `Remove ${b}` }),
+                onToggle: () => saveConfig($, ['set', 'bots', JSON.stringify(((doc.bots ?? ['dependabot']) as string[]).filter(x => x !== b))]).then(() => saveAll($)),
+              })),
+            }),
+            canType && k.TextField({
+              id: 'bot-add', value: '', placeholder: '+ add a bot', width: 16, onChange: () => undefined,
+              onSubmit: (v: string) => v.trim() && saveConfig($, ['set', 'bots', JSON.stringify([...new Set([...((doc.bots ?? ['dependabot']) as string[]), v.trim()])])]).then(() => saveAll($)),
+            }))]))}
 
-      {card('notify', 'bell', 'Panes and notifications', muteControl(ui, look, $, await read($, muted)),
-        row('panes', 'Show', toggle('panes.watch', 'Watch', doc.panes?.watch !== false), toggle('panes.pull_requests', 'Pull requests', doc.panes?.pull_requests !== false)),
-        row('notify', 'Notify', toggle('notify.watch', 'Watch', doc.notify?.watch === true), toggle('notify.pull_requests', 'Pull requests', doc.notify?.pull_requests === true)))}
+      {section('notify', 'bell', 'Panes and notifications', muteControl(k, $, await read($, muted)),
+        row('panes', 'Show', undefined, k.Chips({ id: 'show', chips: [toggle('panes.watch', 'Watch', doc.panes?.watch !== false), toggle('panes.pull_requests', 'Pull requests', doc.panes?.pull_requests !== false)] })),
+        row('notify', 'Notify', undefined, k.Chips({ id: 'notify', chips: [toggle('notify.watch', 'Watch', doc.notify?.watch === true), toggle('notify.pull_requests', 'Pull requests', doc.notify?.pull_requests === true)] })))}
 
-      {card('schedule', 'schedule', 'Schedule', stateLine,
+      {section('schedule', 'schedule', 'Schedule', stateLine,
         ...(!doc.schedule ? [<Text key="no-schedule" dimColor>No schedule yet.</Text>] : [
           group('watch-schedule', 'Watch'),
           cronPicker('', doc.schedule),
-          look.divider('sep:prs-schedule'),
           group('prs-schedule', 'Pull requests'),
           cronPicker('prs', doc.pullRequestsSchedule ?? doc.schedule, [{ value: 'default', label: 'Same as Watch' }], !doc.pullRequestsSchedule && custom !== 'prs'),
           ...(ownSchedules(doc).length ? [
-            look.divider('sep:own'),
             group('own', 'Own schedules'),
-            ...ownSchedules(doc).map(o => (
-              <Box key={`own:${o.entry}`} flexDirection="column" rowGap={1} borderStyle="round" borderColor="subtle" paddingX={1}>
-                <Text wrap="truncate-end">{o.entry.split('|').filter(Boolean).join(' › ')}</Text>
-                {cronPicker(o.entry, o.schedule, [{ value: 'default', label: 'Same as every query' }])}
-              </Box>
-            )),
+            ...ownSchedules(doc).map(o => k.Section({
+              id: `own:${o.entry}`, title: o.entry.split('|').filter(Boolean).join(' › '),
+              children: cronPicker(o.entry, o.schedule, [{ value: 'default', label: 'Same as every query' }]),
+            })),
           ] : []),
         ]))}
-
     </Box>
   )
 }
+
 
 // The engine caps a process at 10 minutes; a scheduled run has no cap.
 async function checker($: any, args: string[], stdin?: string) {
@@ -823,34 +804,6 @@ const fromStart = (all: (number | null)[]) => all.slice(Math.max(0, all.findInde
 // Two counts draw a hook, not a trend: a row's chart waits for a third.
 const charted = (p: Problem) => !!p.trend && !p.trend.isNew && p.trend.values.filter(v => v != null).length >= 3
 const sinceText = (p: Problem) => (p.trend?.since && !p.trend.isNew ? `since ${short(p.trend.since)}` : '')
-// Each value placed between the lowest and highest of the values and the threshold, 0 to 1; null stays null.
-function spark(all: (number | null)[], threshold?: number | null) {
-  const values = fromStart(all)
-  const seen = [...values, threshold].filter((v): v is number => v != null)
-  const low = Math.min(...seen), span = Math.max(...seen) - low
-  const at = (v: number) => (span ? (v - low) / span : 0.5)
-  return { points: values.map(v => (v == null ? null : at(v))), line: threshold == null ? null : at(threshold) }
-}
-// A tinted box in the priority's colour: the threshold dashed, the runs as a line with the area under it shaded.
-// A run with no count (stored before every count was kept) breaks the line.
-function sparkSvg(values: (number | null)[], hex: string, threshold: number | null | undefined, width: number) {
-  const pad = 3, h = 20, { points, line } = spark(values, threshold)
-  const x = (i: number) => (points.length > 1 ? pad + (i * (width - 2 * pad)) / (points.length - 1) : width - pad)
-  const y = (v: number) => h - pad - v * (h - 2 * pad)
-  const runs: [number, number][][] = [[]]
-  points.forEach((v, i) => (v == null ? runs.push([]) : runs.at(-1)!.push([x(i), y(v)])))
-  const xy = (p: [number, number]) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`
-  const marks = runs.filter(r => r.length).map(r => (r.length > 1
-    ? `<path d="M${r[0]![0].toFixed(1)},${h - pad} L${r.map(xy).join(' L')} L${r.at(-1)![0].toFixed(1)},${h - pad} Z" fill="${hex}" fill-opacity="0.12"/>`
-      + `<polyline points="${r.map(xy).join(' ')}" fill="none" stroke="${hex}" stroke-width="1.5" stroke-linejoin="round"/>`
-    : `<circle cx="${r[0]![0].toFixed(1)}" cy="${r[0]![1].toFixed(1)}" r="1.4" fill="${hex}"/>`))
-  const last = points.at(-1) == null ? null : [x(points.length - 1), y(points.at(-1)!)] as [number, number]
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${h}">`
-    + `<rect width="${width}" height="${h}" rx="4" fill="${hex}" fill-opacity="0.08"/>`
-    + (line == null ? '' : `<line x1="${pad}" y1="${y(line).toFixed(1)}" x2="${width - pad}" y2="${y(line).toFixed(1)}" stroke="${hex}" stroke-opacity="0.55" stroke-dasharray="2 2"/>`)
-    + marks.join('') + (last ? `<circle cx="${last[0].toFixed(1)}" cy="${last[1].toFixed(1)}" r="2.2" fill="${hex}"/>` : '') + '</svg>'
-}
-
 const time = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })
 const plural = (n: number, word: string, many = `${word}s`) => `${n} ${n === 1 ? word : many}`
 function age(iso: string) {
@@ -862,20 +815,6 @@ const DAY = 86_400_000
 // Rows drawn per page. The desktop app stops drawing a pane whose tree grows past what it takes: 60 closed pull
 // requests with their reviewers' pictures drew, 90 did not, nor one repository's 142 queries in Config.
 const PAGE = 30
-// Page numbers under a long list: ‹ 1 2 3 … 10 ›, the page shown as the main button. Nothing for one page.
-function pager(ui: any, key: string, page: number, pages: number, go: (n: number) => unknown) {
-  if (pages <= 1) return null
-  const shown = pages <= 7 ? Array.from({ length: pages }, (_, i) => i + 1)
-    : [...new Set([1, page - 1, page, page + 1, pages].filter(n => n >= 1 && n <= pages))].sort((a, b) => a - b)
-  const items: unknown[] = []
-  if (page > 1) items.push(<ui.Button key={`${key}-prev`} variant="secondary" label="‹" onPress={() => go(page - 1)} />)
-  shown.forEach((n, i) => {
-    if (i > 0 && n - shown[i - 1]! > 1) items.push(<ui.Text key={`${key}-gap:${n}`} dimColor>…</ui.Text>)
-    items.push(<ui.Button key={`${key}:${n}`} variant={n === page ? 'primary' : 'secondary'} label={String(n)} onPress={() => go(n)} />)
-  })
-  if (page < pages) items.push(<ui.Button key={`${key}-next`} variant="secondary" label="›" onPress={() => go(page + 1)} />)
-  return <ui.Box key={`${key}-pager`} flexDirection="row" columnGap={1} alignItems="center" marginTop={1}>{items}</ui.Box>
-}
 // When a refresh last ran, as the panes say it: `Last refresh 16:02`, or with the day when not today.
 // A time today, else with its day: a time alone from yesterday would read as later than today's.
 const when = (iso: string) => (day(iso) === 'Today' ? time(iso) : `${day(iso)} ${time(iso)}`)
@@ -913,26 +852,16 @@ const WIDE = 100
 const CHART_CELLS = 10
 // A run's window in words, as the picker names it: `1h` is "last hour".
 const windowLabel = (w: string) => (WINDOWS.find(o => o.value === w)?.label ?? `Last ${w}`).toLowerCase()
-// A dropdown where the surface draws one and isn't a terminal; else a button that steps to the next value.
-function pickerFor(ui: any, surface: string) {
-  const Select = 'Select' in ui && surface !== 'terminal' ? ui.Select : undefined
-  const { Button } = ui
-  return (key: string, hotkey: string, options: readonly { value: string; label: string }[], value: string, set: (v: string) => unknown) => {
-    if (Select) return <Select key={key} options={options} value={value} onSelect={(v: string) => set(v)} />
-    const at = Math.max(0, options.findIndex(o => o.value === value))
-    return <Button key={key} plain hotkey={hotkey || undefined} label={options[at]!.label} onPress={() => set(options[(at + 1) % options.length]!.value)} />
-  }
-}
 // A pull request idle this many days has stalled: its idle time turns amber.
 const STALE_DAYS = 7
 // Whose move it is on an open pull request, and in which tone.
 function waitingOn(pr: PullRequest, me: string | null): readonly [string, Tone] | null {
   const pending = (pr.reviewers ?? []).filter(r => r.review === 'pending').map(r => r.login)
   if (pr.conflicts) return ['Conflicts', 'warning']
-  if (pr.review === 'CHANGES_REQUESTED') return ['Changes requested', 'error']
+  if (pr.review === 'CHANGES_REQUESTED') return ['Changes requested', 'danger']
   if (pr.draft) return ['Draft', 'muted']
   if (pr.review === 'APPROVED' && pr.ci !== 'failing') return ['Ready to merge', 'success']
-  if (me && pending.includes(me)) return ['Waiting on you', ACCENT]
+  if (me && pending.includes(me)) return ['Waiting on you', 'info']
   if (pending.length) return [`Waiting on ${pending[0]}${pending.length > 1 ? ` +${pending.length - 1}` : ''}`, 'muted']
   return ['Waiting on review', 'muted']
 }
@@ -962,81 +891,13 @@ function repos(prs: PullRequest[], chosen: string, bots: string[], state: string
   return { groups: [...byRepo], shown: fresh.length }
 }
 
-
-// Our own icons: 16x16, one colour. An Svg is an image and can't take theme colours, so each tone has a mid
-// hex that reads on light and dark; the terminal, which draws no Svg, gets the glyph in the theme colour.
-const TONES = {
-  error: ['#D0485C', 'error'],
-  warning: ['#C48A00', 'warning'],
-  success: ['#2F9E44', 'success'],
-  merged: ['#8957E5', 'merged'],
-  accent: ['#D97757', 'claude'],
-  info: ['#4C6EF5', 'suggestion'],
-  muted: ['#8A8A8A', 'inactive'],
-} as const
-type Tone = keyof typeof TONES
-const stroke = 'fill="none" stroke="C" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"'
-const ICONS = {
-  dot: ['<circle cx="8" cy="8" r="4.5" fill="C"/>', '●'],
-  check: [`<path ${stroke} d="M3 8.5l3 3 7-7"/>`, '✓'],
-  cross: [`<path ${stroke} d="M4 4l8 8M12 4l-8 8"/>`, '✗'],
-  ring: [`<circle ${stroke} cx="8" cy="8" r="5"/>`, '○'],
-  draft: [`<circle ${stroke} stroke-dasharray="2.5 2" cx="8" cy="8" r="5"/>`, '◌'],
-  merged: [`<g ${stroke}><circle cx="5" cy="3.5" r="1.6"/><circle cx="5" cy="12.5" r="1.6"/><circle cx="11.5" cy="8.5" r="1.6"/><path d="M5 5.1v5.8M5 5.5c0 2.5 4.8 1.2 4.9 3"/></g>`, '●'],
-  closed: [`<g ${stroke}><circle cx="8" cy="8" r="5"/><path d="M4.5 11.5l7-7"/></g>`, '⊘'],
-  spark: ['<path fill="C" d="M8 1.5l1.7 4.8 4.8 1.7-4.8 1.7L8 14.5l-1.7-4.8L1.5 8l4.8-1.7z"/>', '✦'],
-  warning: ['<path fill="C" d="M8 1.8l6.6 11.7H1.4z"/>', '!'],
-  error: [`<g><circle fill="C" cx="8" cy="8" r="6.5"/><path stroke="#fff" stroke-width="1.8" stroke-linecap="round" d="M5.6 5.6l4.8 4.8M10.4 5.6l-4.8 4.8"/></g>`, '✗'],
-  bell: [`<g ${stroke}><path d="M4 11.5h8l-1-1.6V7a3 3 0 0 0-6 0v2.9z"/><path d="M7 13.6h2"/></g>`, '!'],
-  logs: [`<g ${stroke}><path d="M4 1.8h5l3 3v9.4H4z"/><path d="M6 8h4M6 10.6h4"/></g>`, ''],
-  metrics: [`<g ${stroke}><path d="M2 13.5h12"/><path d="M2.5 10.5l3-3.5 2.8 2.2L13.5 3"/></g>`, ''],
-  traces: ['<g fill="C"><rect x="1.5" y="2.2" width="9" height="2.8" rx="1.2"/><rect x="4.5" y="6.6" width="8.5" height="2.8" rx="1.2"/><rect x="8" y="11" width="6.5" height="2.8" rx="1.2"/></g>', ''],
-  history: [`<g ${stroke}><circle cx="8" cy="8" r="5.8"/><path d="M8 4.8V8l2.2 1.6"/></g>`, ''],
-  group: [`<g ${stroke}><rect x="2" y="2" width="12" height="5" rx="1.5"/><rect x="2" y="9" width="12" height="5" rx="1.5"/></g>`, ''],
-  list: [`<path ${stroke} d="M2.5 4h11M2.5 8h11M2.5 12h11"/>`, ''],
-  schedule: [`<g ${stroke}><rect x="2" y="3" width="12" height="11" rx="1.5"/><path d="M2 6.5h12M5.5 1.8v2.4M10.5 1.8v2.4M8 8.6v2.2l1.5 1"/></g>`, ''],
-  pause: ['<g fill="C"><rect x="4" y="3" width="3" height="10" rx="0.8"/><rect x="9" y="3" width="3" height="10" rx="0.8"/></g>', ''],
-  play: ['<path fill="C" d="M5 2.8v10.4L13 8z"/>', ''],
-  bellOff: [`<g ${stroke}><path d="M4 11.5h8l-1-1.6V7a3 3 0 0 0-6 0v2.9z"/><path d="M7 13.6h2M2.5 2.5l11 11"/></g>`, ''],
-  // A dog's face: the watch dog that investigates.
-  comment: [`<path ${stroke} d="M2.5 3.5h11v7.5H8l-3 2.5V11H2.5z"/>`, ''],
-  investigate: [`<g ${stroke}><path d="M4.6 6C4 3.6 2 3.8 1.8 6c-.2 2 .5 3.6 1.8 4.2"/><path d="M11.4 6c.6-2.4 2.6-2.2 2.8 0 .2 2-.5 3.6-1.8 4.2"/><path d="M4.3 7.4c0-2.3 1.7-3.6 3.7-3.6s3.7 1.3 3.7 3.6v3.2c0 1.9-1.7 3.2-3.7 3.2s-3.7-1.3-3.7-3.2z"/></g><g fill="C"><circle cx="6.4" cy="8.3" r=".85"/><circle cx="9.6" cy="8.3" r=".85"/><ellipse cx="8" cy="11" rx="1.3" ry=".95"/></g>`, ''],
-} as const
-// What the terminal presses in place of a control's icon.
-const MARKS = { investigate: '✻', bell: '◉', bellOff: '◯', history: 'History' } as const
-type IconName = keyof typeof ICONS
-// Wider than any pane: an Svg with no width takes its own width up to the slot, so it fills the line.
-const HAIRLINE = `<svg xmlns="http://www.w3.org/2000/svg" width="4000" height="1"><rect width="4000" height="1" fill="${'#8A8A8A'}" fill-opacity="0.35"/></svg>`
-const BADGES = {
-  approved: `<circle cx="15" cy="15" r="4.5" fill="${'#2F9E44'}" stroke="#fff" stroke-width="1"/><path d="M13 15.2l1.4 1.4 2.6-2.8" fill="none" stroke="#fff" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>`,
-  changes: `<circle cx="15" cy="15" r="4.5" fill="${'#D0485C'}" stroke="#fff" stroke-width="1"/><path d="M13.4 13.4l3.2 3.2M16.6 13.4l-3.2 3.2" stroke="#fff" stroke-width="1.4" stroke-linecap="round"/>`,
-  pending: '',
-} as const
-const avatarSvg = (login: string, review: keyof typeof BADGES, picture?: string) =>
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><defs><clipPath id="c"><circle cx="9" cy="9" r="8"/></clipPath></defs>` +
-  (picture
-    ? `<image href="${picture}" x="1" y="1" width="16" height="16" clip-path="url(#c)"/>`
-    : `<circle cx="9" cy="9" r="8" fill="#8A8A8A"/><text x="9" y="12.5" text-anchor="middle" font-family="sans-serif" font-size="9" fill="#fff">${login.slice(0, 1).toUpperCase()}</text>`) +
-  `${BADGES[review]}</svg>`
-const svg = (name: IconName, tone: Tone) =>
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">${ICONS[name][0].replaceAll('"C"', `"${TONES[tone][0]}"`)}</svg>`
-
-const REVIEW = {
-  APPROVED: ['check', 'success', 'approved'],
-  CHANGES_REQUESTED: ['cross', 'error', 'changes requested'],
-  REVIEW_REQUIRED: ['ring', 'warning', 'waiting for review'],
-} as const
-const CI = { passing: ['dot', 'success', 'ci ok'], failing: ['dot', 'error', 'ci failing'], running: ['dot', 'warning', 'ci running'] } as const
-// What the terminal writes for a mark; empty means the mark is only decoration there.
-const WORDS: Record<IconName, string> = {
-  dot: '', check: 'approved', cross: 'changes', ring: 'review', draft: 'draft', merged: 'merged', closed: 'closed',
-  spark: 'new', warning: '', bell: '', bellOff: '', investigate: '', comment: '', error: '', logs: '', metrics: '', traces: '', history: '', group: '', list: '', schedule: '', pause: '', play: '',
-}
-
-const review = (pr: PullRequest) =>
-  pr.state === 'MERGED' ? (['merged', 'merged', 'merged'] as const)
-    : pr.state === 'CLOSED' ? (['closed', 'muted', 'closed'] as const)
-      : pr.draft ? (['draft', 'muted', 'draft'] as const) : pr.review ? REVIEW[pr.review] : null
+// A priority's tone, by rank: High is danger, Medium warning, Low and none muted.
+const TONE_OF_RANK = ['danger', 'warning', 'muted'] as const
+const toneOfRank = (rank?: number | null): Tone => (rank != null && rank >= 1 && rank <= 3 ? TONE_OF_RANK[rank - 1]! : 'muted')
+// The color role a tone's icon takes.
+const ROLE_OF: Record<Tone, ColorRole> = { danger: 'danger', warning: 'warning', success: 'success', info: 'accent', muted: 'muted' }
+// A pull request's CI: the icon's tone and the word the terminal writes.
+const CI = { passing: ['success', 'ci ok'], failing: ['danger', 'ci failing'], running: ['warning', 'ci running'] } as const
 
 export const register: Register = on => {
 
@@ -1080,21 +941,24 @@ export const register: Register = on => {
   }
 
   on('ui.render', { component: 'Pane', requestId: PANES.watch.id }, async ($, e) => {
-    const ui = $.ui.resolve(e)
-    const { Box, Text, Button, Link } = ui
-    const look = surfaceLook(ui, e.surface)
-    const picker = pickerFor(ui, e.surface)
+    const k = kitOf($.ui.resolve(e), e)
+    const { Box, Text } = k
+    const open = await read($, openMenu)
+    const picker = (id: string, letter: string | undefined, options: readonly { value: string; label: string }[], value: string, set: (v: string) => unknown) =>
+      pick(k, $, open, id, options, value, set, letter)
     const latestRun = await read($, result)
     const busy = await read($, running)
     const view = await read($, watchView)
     const since = await read($, runningSince)
-    const refresh = (part: Part | 'all') => refreshControl(ui, look, $, part, busy, since)
-    // A full button, not plain: the desktop draws a plain one with a hotkey as a hint, easy to miss as clickable.
-    const back = <Button key="latest" variant="secondary" hotkey={look.hotkey('l')} label="← Latest" onPress={() => update($, watchView, () => 'latest')} />
+    const refresh = (part: Part | 'all') => refreshControl(k, $, part, busy, since)
+    const back = k.Action({ id: 'back', label: '← Latest', letter: 'back', onPress: () => update($, watchView, () => 'latest') })
+    const narrow = k.breakpoint === 'narrow'
+    // Wide rows also say since when and what they read; below that the label keeps the room.
+    const wide = k.breakpoint === 'wide'
 
     if (!latestRun) {
       return (
-        <Box flexDirection="column" gap={1}>
+        <Box flexDirection="column" rowGap={1}>
           <Text dimColor>No runs yet. Put your config in ~/.on-my-watch/config.json, then check.</Text>
           <Box flexDirection="row">{refresh('all')}</Box>
         </Box>
@@ -1108,38 +972,27 @@ export const register: Register = on => {
           <Box flexDirection="row" justifyContent="space-between"><Text bold>History</Text>{back}</Box>
           {past.length === 0 && <Text dimColor>No runs yet.</Text>}
           {/* Grouped by day; each run: when, the window it checked, then what it found. */}
-          {past.flatMap((run, i) => [
-            ...(i === 0 || day(run.checkedAt) !== day(past[i - 1]!.checkedAt)
-              ? [<Box key={`day:${day(run.checkedAt)}`} marginTop={1}><Text bold dimColor>{day(run.checkedAt)}</Text></Box>]
-              : [look.divider(`sep:run:${run.id}`)]),
-            // Columns that line up down the list: when and the window, then each priority's count.
-            <Box key={`row:${run.id}`} flexDirection="row" columnGap={1} alignItems="center">
-              <Box key={`col:when:${run.id}`} width={HISTORY_WHEN_WIDTH} flexShrink={0}>
-                <Button key={`run:${run.id}`} plain onPress={() => openRun($, run.id)}>
-                  {`${time(run.checkedAt)}${run.span ? ` · ${window(run.span)}` : ''}`}
-                </Button>
-              </Box>
-              {run.status === 'failed'
-                // What went wrong, as the checker kept it: the fix it needs and what pup or gh said.
-                ? <Box key={`reason:${run.id}`} flexDirection="row" columnGap={1} minWidth={0} flexShrink={1}>
-                  <Text color="error">check failed</Text>
-                  {run.reason && <Text dimColor wrap="truncate-end">{run.reason}</Text>}
-                </Box>
-                : !run.problems
-                  ? <Text color="success">all clear</Text>
-                  : [
+          {past.map((run, i) => (
+            <Box key={`run:${run.id}`} flexDirection="column">
+              {(i === 0 || day(run.checkedAt) !== day(past[i - 1]!.checkedAt)) && <Box key={`day:${day(run.checkedAt)}`} marginTop={1}><Text bold dimColor>{day(run.checkedAt)}</Text></Box>}
+              {k.TreeRow({
+                id: `run:${run.id}`, name: `${time(run.checkedAt)}${run.span ? ` ${window(run.span)}` : ''}`, depth: 0, selected: false,
+                onSelect: () => openRun($, run.id),
+                counts: run.status === 'failed'
+                  ? [{ icon: 'fail', role: 'danger', text: 'check failed' }]
+                  : !run.problems
+                    ? [{ icon: 'check', role: 'success', text: 'all clear' }]
                     // How many services each priority had failing; the words go to screen readers.
-                    ...[1, 2, 3].map(rank => {
+                    : [1, 2, 3].flatMap(rank => {
                       const n = (run.labels ?? []).filter(l => l.priority === rank).reduce((sum, l) => sum + l.count, 0)
-                      return (
-                        <Box key={`col:p${rank}:${run.id}`} width={HISTORY_COUNT_WIDTH} flexShrink={0} flexDirection="row" alignItems="center">
-                          {n > 0 && [serviceIcon(ui, look, rank, n), <Text key="n">{String(n)}</Text>]}
-                        </Box>
-                      )
+                      const name = PRIORITY_NAMES[rank - 1]!
+                      return n > 0 ? [{ icon: 'project', role: ROLE_OF[toneOfRank(rank)], text: String(n), alt: plural(n, `${name} service`), glyph: name }] : []
                     }),
-                  ]}
-            </Box>,
-          ])}
+                // What went wrong, as the checker kept it: the fix it needs and what pup or gh said.
+                detail: run.status === 'failed' && run.reason ? <Text dimColor wrap="truncate-end">{run.reason}</Text> : undefined,
+              })}
+            </Box>
+          ))}
         </Box>
       )
     }
@@ -1156,13 +1009,8 @@ export const register: Register = on => {
         .filter(p => !chosenName || p.name === chosenName)
         .filter(p => !chosenEnv || p.env === chosenEnv || (known.envGroups?.[chosenEnv] ?? []).includes(p.env)),
     }
-    // The config's choices; before the config is read, those this run found.
-    // Narrow panes put each row's facts under its label; the width is in character cells.
-    const columns = (e.props as { bodyColumns?: number }).bodyColumns ?? 100
-    const narrow = columns < NARROW
-    // Wide rows also say since when and what they read; below that the label keeps the room.
-    const wide = columns >= WIDE
     const quietOnes = await read($, quietEntries)
+    // The config's choices; before the config is read, those this run found.
     const listed = <T,>(fromConfig: T[], found: T[]) => (fromConfig.length ? fromConfig : [...new Set(found)])
     const priorityOptions = [{ value: '', label: narrow ? 'Priority' : 'All priorities' }, ...listed(known.priorities, named.map(nameOf)).map(p => ({ value: p, label: p }))]
     const nameOptions = [{ value: '', label: narrow ? 'Repository' : 'All repositories' }, ...listed(known.names, named.map(p => p.name)).map(n => ({ value: n, label: n }))]
@@ -1173,199 +1021,106 @@ export const register: Register = on => {
     const cards: Problem[][] = [...r.problems.reduce((all, p) => all.set(`${p.name}@${p.env}`, [...(all.get(`${p.name}@${p.env}`) ?? []), p]), new Map<string, Problem[]>()).values()]
       .map(list => [...list].sort((a, b) => rank(a) - rank(b)))
     cards.sort((a, b) => rank(a[0]!) - rank(b[0]!) || a[0]!.name.localeCompare(b[0]!.name))
-    // The history column fits the widest history on screen: every row lines up, no cell is left blank for a
-    // longer one that isn't there.
-    const historyCells = Math.max(3, ...r.problems.map(p => {
-      const said = sinceText(p).length
-      const drawn = charted(p) ? (look.isTerminal ? fromStart(p.trend!.values).length : CHART_CELLS) : 0
-      return p.trend?.isNew ? 3 : drawn + (drawn && said ? 1 : 0) + said
-    }))
     const pausedAt = (await read($, scheduleState))?.paused
-    const controls = [
-      pausedNote(ui, look, pausedAt),
-      wide || look.isTerminal
-        ? (
-          <Box key="history-row" flexDirection="row" alignItems="center">
-            {look.icon('history', 'muted', 'History')}
-            <Button key="history" plain dimColor hotkey={look.hotkey('h')} label="History" onPress={() => openHistory($)} />
-          </Box>
-        )
-        : look.control('history', 'history', 'History', () => openHistory($)),
-    ]
     // The window is picked in the header, so the filters fit one line; picking one checks it right away.
     // The config's choice names the config's window; the last run's may be another, picked earlier.
     const configured = ((await read($, configDoc)) as any)?.window as string | undefined
     const windows = WINDOWS.map(o => (o.value === '' && configured ? { ...o, label: `Config: ${windowLabel(configured)}` } : o))
-    const windowPicker = picker('window', 't', windows, await read($, watchWindow), async v => { await update($, watchWindow, () => v); await checkNow($, 'watch') })
-    const checked = r.checkedAt ? (wide ? ` · ${refreshed(r.checkedAt)}` : ` · ${when(r.checkedAt)}`) : ''
+    const windowPicker = picker('window', 'window', windows, await read($, watchWindow), async v => { await update($, watchWindow, () => v); await checkNow($, 'watch') })
 
     return (
-      <Box flexDirection="column">
+      <Box flexDirection="column" rowGap={1}>
         {r.setup?.filter(s => s.tool === 'pup').map(s => (
           <Box key={`setup:${s.tool}`} flexDirection="row" flexWrap="wrap" columnGap={2} alignItems="center">
-            <Text color="warning">{s.fix}</Text>
-            {s.need === 'login' && <Button key="signin:pup" variant="secondary" label="Sign in" onPress={() => signIn($)} />}
+            {k.Notice({ id: `setup:${s.tool}`, tone: 'warning', text: s.fix })}
+            {s.need === 'login' && k.Action({ id: 'signin:pup', label: 'Sign in', onPress: () => signIn($) })}
           </Box>
         ))}
         {view === 'archived'
           ? (
             <Box key="archived" flexDirection="row" justifyContent="space-between" columnGap={1}>
-              <Text dimColor>{`Run ${r.checkedAt ? time(r.checkedAt) : ''}${r.span ? ` · ${window(r.span)}` : ''}`}</Text>
+              <Box flexDirection="row" columnGap={1}>
+                <Text dimColor>{`Run ${r.checkedAt ? time(r.checkedAt) : ''}`}</Text>
+                {r.span && <Text dimColor>{window(r.span)}</Text>}
+              </Box>
               {back}
             </Box>
           )
           : (
             // Line one: what the last check found, History and Refresh; line two: what to show and check.
-            <Box key="watch" flexDirection="column">
+            <Box key="watch" flexDirection="column" rowGap={1}>
               <Box key="header" flexDirection="row" flexWrap="wrap" justifyContent="space-between" alignItems="center" columnGap={2}>
                 <Box flexDirection="row" flexShrink={1} minWidth={0} columnGap={1} alignItems="center" flexWrap="wrap">
                   {!r.checkedAt
                     ? <Text dimColor>not checked yet</Text>
                     : r.status === 'failed'
-                      ? <Text color="error" bold>check failed</Text>
+                      ? k.Tag({ id: 'failed', text: 'check failed', tone: 'danger', emphasis: 'plain' })
                       : r.problems.length
                         // How many services each priority has failing, the most urgent first.
                         ? <Box key="counts" flexDirection="row" columnGap={2} alignItems="center">
-                          {[1, 2, 3, null].map(rank => [rank, r.problems.filter(p => (p.priority ?? null) === rank).length] as const)
+                          {[1, 2, 3, null].map(rk => [rk, r.problems.filter(p => (p.priority ?? null) === rk).length] as const)
                             .filter(([, n]) => n > 0)
-                            .map(([rank, n]) => (
-                              <Box key={`count:${rank}`} flexDirection="row" alignItems="center">
-                                {serviceIcon(ui, look, rank, n)}<Text bold>{String(n)}</Text>
+                            .map(([rk, n]) => (
+                              <Box key={`count:${rk}`} flexDirection="row" columnGap={1} alignItems="center">
+                                {serviceCount(k, rk, n)}<Text bold>{String(n)}</Text>
                               </Box>
                             ))}
                         </Box>
                         : <Text dimColor>Checked</Text>}
                   {windowPicker}
-                  <Text dimColor>{checked}</Text>
+                  {r.checkedAt && <Text key="checked" dimColor>{wide ? refreshed(r.checkedAt) : when(r.checkedAt)}</Text>}
                 </Box>
                 <Box flexDirection="row" columnGap={2} alignItems="center" flexShrink={0} flexGrow={1} justifyContent="flex-end">
-                  {controls}
+                  {pausedNote(k, pausedAt)}
+                  {k.Action({ id: 'history', label: 'History', icon: 'history', letter: 'history', onPress: () => openHistory($) })}
                   {refresh('watch')}
                 </Box>
               </Box>
-              {look.divider('sep:watch')}
               <Box key="filters" flexDirection="row" flexWrap="wrap" columnGap={1} rowGap={1} alignItems="center">
-                {picker('priorities', 'p', priorityOptions, chosenPriority, v => update($, priorityFilter, () => v))}
-                {picker('names', 'v', nameOptions, chosenName, v => update($, nameFilter, () => v))}
-                {picker('envs', 'e', envOptions, chosenEnv, v => update($, envFilter, () => v))}
+                {picker('priorities', 'priorities', priorityOptions, chosenPriority, v => update($, priorityFilter, () => v))}
+                {picker('names', 'names', nameOptions, chosenName, v => update($, nameFilter, () => v))}
+                {picker('envs', 'envs', envOptions, chosenEnv, v => update($, envFilter, () => v))}
               </Box>
             </Box>
           )}
 
         {/* Nothing crossed a line: say so in the middle of where the cards would be. */}
-        {r.checkedAt && r.status !== 'failed' && cards.length === 0 && (
-          <Box key="clear" flexDirection="column" alignItems="center" marginY={2}>
-            <Box flexDirection="row" columnGap={1} alignItems="center">
-              {look.icon('check', 'success', 'all clear')}
-              <Text color="success" bold>All clear</Text>
-            </Box>
-            <Text dimColor>No query crossed its alert line</Text>
-          </Box>
-        )}
+        {r.checkedAt && r.status !== 'failed' && cards.length === 0 && k.Notice({ id: 'clear', tone: 'success', title: 'All clear', text: 'No query crossed its alert line' })}
         {cards.map(list => {
           const first = list[0]!
           const id = `card:${first.name}@${first.env}`
-          return (
-            // A card: name and environment under its most urgent priority, then one row per query over its line.
-            <Box key={id} flexDirection="column" borderStyle="round" borderColor="subtle" paddingX={1} marginTop={1}>
-              {/* Top-aligned: a title that wraps keeps its priority beside its first line. */}
-              <Box key={`card-head:${first.name}@${first.env}`} flexDirection="row" columnGap={1} alignItems="flex-start">
-                {priorityBadge(ui, look, first.priority, nameOf(first))}
-                <Box flexGrow={1} flexShrink={1} minWidth={0} flexDirection="row" flexWrap="wrap" columnGap={1}>
-                  <Text bold wrap={narrow ? 'wrap' : 'truncate-end'}>{first.name}</Text>
-                  <Text dimColor>{first.env}</Text>
-                </Box>
+          // A card: name and environment under its most urgent priority, then one row per query over its line.
+          return k.Section({
+            id, title: first.name,
+            trailing: (
+              <Box key={`card-tags:${id}`} flexDirection="row" columnGap={1} alignItems="center">
+                {priorityTag(k, `${id}:priority`, first.priority, nameOf(first))}
+                {k.Tag({ id: `${id}:env`, text: first.env, tone: 'muted', emphasis: 'plain' })}
               </Box>
-              {/* Every service gets its heading, one query or many, so every card reads the same way. */}
-              {[...new Set(list.map(p => p.service ?? ''))].flatMap(service => {
-                const mine = list.filter(p => (p.service ?? '') === service)
-                return [
-                  ...(service ? [look.divider(`sep:${id}:${service}`), <Box key={`svc:${service}`} backgroundColor={look.isTerminal ? undefined : '#8A8A8A1A'} paddingX={look.isTerminal ? 0 : 1}><Text bold dimColor wrap="truncate-end">{service}</Text></Box>] : []),
-                  ...mine.flatMap((p, i) => {
-                    const off = quietOnes.includes(entryKey(p))
-                    const bell = p.notify === false
-                      ? <Box key="bell" flexShrink={0}>{look.icon('bellOff', 'muted', 'notifications off in the config', 'quiet')}</Box>
-                      : (
-                        <Box key="bell" flexDirection="row" alignItems="center" flexShrink={0}>
-                          {look.control(`bell:${entryKey(p)}`, off ? 'bellOff' : 'bell', off ? 'notifications off' : 'notifications on', () => toggleEntry($, p))}
-                        </Box>
-                      )
-                    const ask = (
-                      <Box key="investigate" flexShrink={0}>
-                        {look.control(`inv:${entryKey(p)}`, 'investigate', 'Investigate', () => investigate($, r, [p], e.surface))}
-                      </Box>
-                    )
-                    const badge = priorityBadge(ui, look, p.priority, nameOf(p))
-                    const label = (
-                      // One text, so a long one is cut once at its end, not service and label each.
-                      <Box key="label" flexDirection="row" flexGrow={1} flexShrink={1} minWidth={0}>
-                        <Text wrap="truncate-end">
-                          {p.label}
-                        </Text>
-                      </Box>
-                    )
-                    const type = <Box key="type" width={look.iconWidth} flexShrink={0}>{look.icon(p.source, 'muted', p.source)}</Box>
-                    // Up or down against the last run: what an on-call glance needs, not the threshold it crossed.
-                    const moved = p.raw != null && p.trend?.previous != null && p.raw !== p.trend.previous
-                      ? (p.raw > p.trend.previous ? ['↑', 'error'] as const : ['↓', 'success'] as const) : null
-                    const value = (
-                      <Box key="value" width={narrow ? undefined : look.valueWidth} flexShrink={0} flexDirection="row" justifyContent="flex-end">
-                        {moved && <Text color={TONES[moved[1]][1]}>{moved[0]}</Text>}
-                        {look.isTerminal
-                          ? <Button key={`open:${entryKey(p)}`} plain label={p.value} onPress={() => openWith($, p.link)} />
-                          : <Link href={p.link} label={p.value} />}
-                      </Box>
-                    )
-                    const t = p.trend
-                    const chart = charted(p) && look.sparkline(t.values, p.priority, p.threshold, `${p.label} over the last ${plural(t.values.length, 'run')}`, narrow)
-                    const since = sinceText(p) && <Text key="since" dimColor wrap="truncate-end">{sinceText(p)}</Text>
-                    const fresh = t?.isNew && <Text key="new" bold color={TONES[ACCENT][1]}>new</Text>
-                    const key = `q:${service}:${p.label}`
-                    // One line per query at every width; parts drop as it narrows: since when and what it reads first,
-                    // then the chart moves to a line of its own. The label is cut last.
-                    return [
-                      look.divider(`sep:${id}:${service}:${i}`),
-                      narrow
-                        ? (
-                          <Box key={key} flexDirection="column">
-                            <Box flexDirection="row" columnGap={1} alignItems="center">{badge}{label}{fresh}{value}{bell}{ask}</Box>
-                            {(chart || since) && <Box flexDirection="row" columnGap={1} alignItems="center" paddingLeft={3}>{chart}{since}</Box>}
-                          </Box>
-                        )
-                        : (
-                          <Box key={key} flexDirection="row" columnGap={1} alignItems="center">
-                            {badge}{label}
-                            {/* A fixed column, so the values line up whether a row shows its chart or new. */}
-                            <Box key="history" width={historyCells} flexShrink={0} flexDirection="row" columnGap={1} alignItems="center">
-                              {fresh}{chart}{since}
-                            </Box>
-                            {wide && type}{value}{bell}{ask}
-                          </Box>
-                        ),
-                    ]
-                  }),
-                ]
-              })}
-            </Box>
-          )
+            ),
+            // Every service gets its heading, one query or many, so every card reads the same way.
+            children: [...new Set(list.map(p => p.service ?? ''))].map(service => (
+              <Box key={`svc:${id}:${service}`} flexDirection="column" marginTop={1}>
+                {service && <Text key={`svc-name:${id}:${service}`} bold dimColor wrap="truncate-end">{service}</Text>}
+                {list.filter(p => (p.service ?? '') === service).map(p => queryRow(k, $, e.surface, `${id}:${service}`, p, r, { narrow, wide, off: quietOnes.includes(entryKey(p)) }))}
+              </Box>
+            )),
+          })
         })}
 
-        {r.errors.map(err => <Text dimColor wrap="truncate-end">{err}</Text>)}
+        {r.errors.map(err => <Text key={`error:${err}`} dimColor wrap="truncate-end">{err}</Text>)}
       </Box>
     )
   })
 
   on('ui.render', { component: 'Pane', requestId: CONFIG_PANE.id }, async ($, e) => {
-    const ui = $.ui.resolve(e)
-    const columns = (e.props as { bodyColumns?: number }).bodyColumns ?? 100
-    return configView($, ui, surfaceLook(ui, e.surface), pickerFor(ui, e.surface), columns < NARROW)
+    const k = kitOf($.ui.resolve(e), e)
+    return configView($, k, k.breakpoint === 'narrow')
   })
 
   on('ui.render', { component: 'Pane', requestId: PANES.pull_requests.id }, async ($, e) => {
-    const ui = $.ui.resolve(e)
-    const { Box, Text, Link, Button } = ui
-    const look = surfaceLook(ui, e.surface)
-    const picker = pickerFor(ui, e.surface)
+    const k = kitOf($.ui.resolve(e), e)
+    const { Box, Text } = k
     const r = await read($, result)
     const busy = await read($, running)
     // A span no longer offered, such as All time, reads as the longest one, Last month.
@@ -1376,11 +1131,8 @@ export const register: Register = on => {
     const grouped = await read($, groupPrs)
     const prs = r?.pullRequests ?? []
     const prGroups = repos(prs, chosen, noBots ? (await read($, choices)).bots.map(b => b.toLowerCase()) : [], state)
-    const width = (e.props as { bodyColumns?: number }).bodyColumns ?? 0
-    const spanLabel = (SPANS.find(s => s.value === chosen) ?? SPANS[1]!).label.toLowerCase()
+    const narrow = k.breakpoint === 'narrow'
     const pictures = await read($, avatars)
-    // Below this many cells a pull request's title and its details don't share one line.
-    const narrow = width < NARROW
     // The desktop app stops redrawing a pane whose tree grows past what it takes (a week of closed PRs did), so the
     // list draws a page at a time, freshest first.
     const pages = Math.max(1, Math.ceil(prGroups.shown / PAGE))
@@ -1390,10 +1142,10 @@ export const register: Register = on => {
       .map(([repo, list]) => [repo, list.filter(pr => drawn.has(pr))] as const)
 
     const me = r?.viewer ?? null
-    // A pull request as two lines: its title (the link) and who it waits on; then its number, author, size, how long
+    const { color } = k.tokens
+    // A pull request as two lines: its code, title and state, and who it waits on; then its author, size, how long
     // it has been idle and its open threads, with CI and reviewers at the right edge.
     const row = (pr: PullRequest) => {
-      const mark = review(pr)
       const open = (pr.state ?? 'OPEN') === 'OPEN'
       const fresh = isNew(pr) && open
       const who = (pr.author ?? '').replace(/^app\//, '')
@@ -1401,57 +1153,59 @@ export const register: Register = on => {
       const host = pr.url.split('/').slice(0, 3).join('/')
       const profile = `${host}/${pr.bot || pr.author?.startsWith('app/') ? 'apps/' : ''}${who}`
       const key = `pr:${pr.repo}#${pr.number}`
-      // Open: the new mark leads. Closed: merged or closed leads.
-      const lead = open ? (fresh && look.icon('spark', pr.draft ? 'muted' : ACCENT, pr.draft ? 'new draft' : 'new')) : (mark && look.icon(mark[0], mark[1], mark[2]))
       const status = open ? waitingOn(pr, me) : null
       const reviewers = pr.reviewers ?? []
       const idleDays = (Date.now() - new Date(pr.updatedAt).getTime()) / 86_400_000
-      const chip = status && <Box key="status" flexShrink={0}><Text bold color={TONES[status[1]][1]}>{status[0]}</Text></Box>
+      const chip = status && <Box key={`status:${key}`} flexShrink={0}>{k.Tag({ id: `status:${key}`, text: status[0], tone: status[1], emphasis: 'plain' })}</Box>
       const checks = [
-        pr.ci && <Box key="ci" flexShrink={0}>{look.icon(CI[pr.ci][0], CI[pr.ci][1], `CI ${pr.ci}`, CI[pr.ci][2])}</Box>,
+        pr.ci && <Box key={`ci:${key}`} flexShrink={0}>{k.Icon({ id: `ci:${key}`, name: 'dot', role: ROLE_OF[CI[pr.ci][0]], alt: `CI ${pr.ci}`, glyph: CI[pr.ci][1] })}</Box>,
         reviewers.length > 0 && (
-          <Box key="reviewers" flexDirection="row" flexWrap="wrap" columnGap={look.isTerminal ? 1 : 0}>
-            {reviewers.map(r => look.avatar(r.login, r.review, pictures[r.login]))}
+          <Box key={`reviewers:${key}`} flexDirection="row" flexWrap="wrap" columnGap={k.can.draw ? 0 : 1}>
+            {reviewers.map(rv => k.Avatar({ id: `rev:${key}:${rv.login}`, login: rv.login, review: rv.review, picture: pictures[rv.login] }))}
           </Box>
         ),
       ]
-      const indent = look.isTerminal ? (lead ? 2 : 0) : look.iconWidth + 1
       return (
         <Box key={key} flexDirection="column">
           <Box flexDirection="row" columnGap={1} alignItems="flex-start">
-            {(lead || !look.isTerminal) && <Box width={look.isTerminal ? undefined : look.iconWidth} flexShrink={0}>{lead}</Box>}
-            <Box flexGrow={1} flexShrink={1} minWidth={0}>
-              {look.isTerminal
-                ? <Button key={`open:${pr.repo}#${pr.number}`} plain label={pr.title} onPress={() => openWith($, pr.url)} />
-                : <Link href={pr.url} label={pr.title} />}
+            {fresh && k.Icon({ id: `new:${key}`, name: 'spark', alt: pr.draft ? 'new draft' : 'new', role: pr.draft ? 'muted' : 'accent' })}
+            <Box key={`title:${key}`} flexGrow={1} flexShrink={1} minWidth={0}>
+              {k.Vendor({
+                id: `vendor:${key}`, vendor: 'github', code: `#${pr.number}`, title: pr.title,
+                // Open ones say who they wait on; merged and closed ones say that.
+                state: open ? undefined : pr.state === 'MERGED' ? 'merged' : 'closed',
+                onOpen: () => openWith($, pr.url),
+              })}
             </Box>
             {!narrow && chip}
           </Box>
-          <Box flexDirection="row" columnGap={1} alignItems="center" paddingLeft={indent}>
+          <Box flexDirection="row" columnGap={1} alignItems="center" paddingLeft={3}>
             <Box flexDirection="row" flexWrap="wrap" columnGap={1} flexGrow={1} flexShrink={1} minWidth={0}>
-              <Text dimColor>{`#${pr.number}`}</Text>
               {!grouped && <Text dimColor>{pr.repo.split('/').pop()}</Text>}
-              {who && (look.isTerminal ? <Text>{who}</Text> : <Link href={profile} label={who} />)}
+              {who && (k.can.draw ? <k.Link href={profile} label={who} /> : <Text>{who}</Text>)}
               {pr.files != null && (
                 <Box flexDirection="row" columnGap={1}>
                   <Text dimColor>{plural(pr.files, 'file')}</Text>
-                  <Text color="success">{`+${pr.additions ?? 0}`}</Text>
-                  <Text color="error">{`−${pr.deletions ?? 0}`}</Text>
+                  <Text color={color.success}>{`+${pr.additions ?? 0}`}</Text>
+                  <Text color={color.danger}>{`−${pr.deletions ?? 0}`}</Text>
                 </Box>
               )}
               {open
                 // Idle a week or more: the review has stalled.
-                ? <Text color={idleDays >= STALE_DAYS ? 'warning' : undefined} dimColor={idleDays < STALE_DAYS}>{`idle ${age(pr.updatedAt)}`}</Text>
+                ? <Text color={idleDays >= STALE_DAYS ? color.warning : undefined} dimColor={idleDays < STALE_DAYS}>{`idle ${age(pr.updatedAt)}`}</Text>
                 : <Text dimColor>{age(moved(pr))}</Text>}
-              {(pr.threads ?? 0) > 0 && (look.isTerminal
-                ? <Text dimColor>{`${plural(pr.threads!, 'open thread')}`}</Text>
-                : <Box flexDirection="row">{look.icon('comment', 'muted', 'open threads')}<Text dimColor>{String(pr.threads)}</Text></Box>)}
+              {(pr.threads ?? 0) > 0 && (
+                <Box flexDirection="row" columnGap={1}>
+                  {k.Icon({ id: `threads:${key}`, name: 'comment', alt: 'open threads', glyph: '' })}
+                  <Text dimColor>{k.can.draw ? String(pr.threads) : plural(pr.threads!, 'open thread')}</Text>
+                </Box>
+              )}
             </Box>
             {!narrow && checks}
           </Box>
           {/* Narrow: who it waits on, CI and reviewers get a line of their own, so the title keeps the width. */}
           {narrow && (
-            <Box flexDirection="row" flexWrap="wrap" columnGap={1} alignItems="center" justifyContent="space-between" paddingLeft={indent}>
+            <Box flexDirection="row" flexWrap="wrap" columnGap={1} alignItems="center" justifyContent="space-between" paddingLeft={3}>
               {chip}
               <Box flexDirection="row" flexWrap="wrap" columnGap={1} alignItems="center">{checks}</Box>
             </Box>
@@ -1459,23 +1213,22 @@ export const register: Register = on => {
         </Box>
       )
     }
-    // A band naming a group, as Watch heads its services.
+    // A name with how many it holds.
     const band = (key: string, name: string, count: number) => (
-      <Box key={key} flexDirection="row" columnGap={1} backgroundColor={look.isTerminal ? undefined : '#8A8A8A1A'} paddingX={look.isTerminal ? 0 : 1}>
+      <Box key={key} flexDirection="row" columnGap={1} alignItems="center">
         <Text bold wrap="truncate-end">{name}</Text>
-        <Text dimColor>{String(count)}</Text>
+        {k.Tag({ id: `${key}:count`, text: String(count), tone: 'muted', emphasis: 'count' })}
       </Box>
     )
     const cardsOf = (list: PullRequest[]) => (grouped
       ? [...new Set(list.map(pr => pr.repo))].map(repo => [repo, list.filter(pr => pr.repo === repo)] as const)
       : [['', list] as const])
       .filter(([, l]) => l.length > 0)
-      .map(([repo, l]) => (
-        <Box key={grouped ? `repo:${repo}` : 'all'} flexDirection="column" borderStyle="round" borderColor="subtle" paddingX={1} marginTop={1}>
-          {grouped && band(`band:${repo}`, repo.split('/').pop()!, prGroups.groups.find(([r]) => r === repo)?.[1].length ?? l.length)}
-          {l.flatMap((pr, i) => (grouped || i > 0 ? [look.divider(`sep:${pr.repo}#${pr.number}`), row(pr)] : [row(pr)]))}
-        </Box>
-      ))
+      .map(([repo, l]) => k.Section({
+        id: grouped ? `repo:${repo}` : 'all', title: grouped ? repo.split('/').pop()! : 'Pull requests',
+        trailing: grouped ? k.Tag({ id: `repo:${repo}:count`, text: String(prGroups.groups.find(([x]) => x === repo)?.[1].length ?? l.length), tone: 'muted', emphasis: 'count' }) : undefined,
+        children: <Box key={`rows:${repo}`} flexDirection="column" rowGap={1}>{l.map(row)}</Box>,
+      }))
     const shown = cards.flatMap(([, list]) => list)
     // Open ones split by whether they need you; merged and closed ones need nobody.
     const sections = state === 'open'
@@ -1483,160 +1236,149 @@ export const register: Register = on => {
       : [['all', '', shown]] as const
 
     return (
-      <Box flexDirection="column">
-        {r?.setup?.filter(s => s.tool === 'gh').map(s => <Box key={`setup:${s.tool}`}><Text color="warning">{s.fix}</Text></Box>)}
+      <Box flexDirection="column" rowGap={1}>
+        {r?.setup?.filter(s => s.tool === 'gh').map(s => k.Notice({ id: `setup:${s.tool}`, tone: 'warning', text: s.fix }))}
         {/* Line one: how many over which span, when, then Refresh; line two: what to show. */}
         <Box key="prs" flexDirection="row" flexWrap="wrap" justifyContent="space-between" alignItems="center" columnGap={2}>
           <Box flexDirection="row" flexShrink={1} minWidth={0} flexWrap="wrap" columnGap={1} alignItems="center">
             {r?.prsCheckedAt
               ? [
                 <Text key="count" bold>{`${prGroups.shown} ${state}`}</Text>,
-                picker('span', 's', SPANS, chosen, v => Promise.all([update($, span, () => v), update($, prPage, () => 1)])),
-                <Text key="when" dimColor>{` · ${narrow ? when(r.prsCheckedAt) : refreshed(r.prsCheckedAt)}`}</Text>,
+                <Box key="span" flexShrink={0}>{k.Switcher({ id: 'span', options: SPANS, value: chosen, onChange: v => Promise.all([update($, span, () => v), update($, prPage, () => 1)]) })}</Box>,
+                <Text key="when" dimColor>{narrow ? when(r.prsCheckedAt) : refreshed(r.prsCheckedAt)}</Text>,
               ]
               : <Text dimColor>not checked yet</Text>}
           </Box>
           <Box flexDirection="row" columnGap={2} alignItems="center" flexShrink={0} flexGrow={1} justifyContent="flex-end">
-            {pausedNote(ui, look, (await read($, scheduleState))?.paused)}
-            {refreshControl(ui, look, $, 'pull_requests', busy, await read($, runningSince))}
+            {pausedNote(k, (await read($, scheduleState))?.paused)}
+            {refreshControl(k, $, 'pull_requests', busy, await read($, runningSince))}
           </Box>
         </Box>
-        {look.divider('sep:prs')}
-        <Box key="filters" flexDirection="row" flexWrap="wrap" columnGap={1} rowGap={1} alignItems="center">
-          {picker('state', 'o', STATES, state, v => Promise.all([update($, prState, () => (STATES.find(x => x.value === v)?.value ?? 'open')), update($, prPage, () => 1)]))}
-          {checkbox(ui, look, 'grouping', narrow ? 'By repository' : 'Group by repository', grouped, () => update($, groupPrs, g => !g), 'g')}
-          {checkbox(ui, look, 'bots', 'Hide bots', noBots, () => update($, hideBots, b => !b), 'b')}
+        <Box key="filters" flexDirection="row" flexWrap="wrap" columnGap={2} rowGap={1} alignItems="center">
+          {k.Switcher({ id: 'state', options: STATES, value: state, onChange: v => Promise.all([update($, prState, () => (STATES.find(x => x.value === v)?.value ?? 'open')), update($, prPage, () => 1)]) })}
+          {k.Chips({
+            id: 'toggles',
+            chips: [
+              { id: 'grouping', label: narrow ? 'By repository' : 'Group by repository', active: grouped, onToggle: () => update($, groupPrs, g => !g), letter: 'grouping' },
+              { id: 'bots', label: 'Hide bots', active: noBots, onToggle: () => update($, hideBots, b => !b), letter: 'bots' },
+            ],
+          })}
         </Box>
-        {(r?.prErrors ?? []).map(err => <Text dimColor wrap="truncate-end">{err}</Text>)}
+        {(r?.prErrors ?? []).map(err => <Text key={`error:${err}`} dimColor wrap="truncate-end">{err}</Text>)}
         {sections.filter(([, , list]) => list.length > 0).map(([key, title, list]) => (
-          <Box key={`section:${key}`} flexDirection="column" marginTop={1}>
+          <Box key={`section:${key}`} flexDirection="column" rowGap={1}>
             {title && band(`head:${key}`, title, list.length)}
             {cardsOf(list)}
           </Box>
         ))}
-        {pager(ui, 'prs-page', page, pages, n => update($, prPage, () => n))}
+        {pager(k, 'prs-page', page, pages, n => update($, prPage, () => n))}
       </Box>
     )
   })
 }
 
-// A priority as people say it, `P1`: the most urgent in the error colour, the next in the warning colour.
-// A priority as signal bars in its colour: the most urgent three red bars, then two amber, one blue, one grey. The
-// name (P1, or high) goes to screen readers and to the terminal, which draws no Svg.
-// High in red, Medium in yellow, Low in grey.
-const PRIORITY_TONES = [['#D0485C', 'error'], ['#E0B400', 'warning'], ['#8A8A8A', 'inactive']] as const
-const bars = (rank: number, color: string) => {
-  const lit = Math.max(1, 4 - rank)
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">` +
-    [0, 1, 2].map(i => `<rect x="${2 + i * 4.5}" y="${11 - i * 4}" width="3" height="${3 + i * 4}" rx="1" fill="${color}" opacity="${i < lit ? 1 : 0.2}"/>`).join('') +
-    `</svg>`
+// The kit for one render: its surface, the pane's width, and the terminal's hotkeys by part id.
+const LETTERS = {
+  refresh: 'r', history: 'h', back: 'l', window: 't', mute: 'm', reload: 'k', priorities: 'p', names: 'v', envs: 'e',
+  state: 'o', grouping: 'g', bots: 'b', span: 's', cron: 'c',
 }
-function priorityBadge(ui: any, look: Look, rank: number | null | undefined, name: string) {
-  const { Box, Text, Svg } = ui
-  const [hex, theme] = (rank != null && rank >= 1 && rank <= 3 ? PRIORITY_TONES[rank - 1]! : ['#8A8A8A', 'inactive']) as readonly [string, string]
-  if (!look.isTerminal) {
-    return <Box width={2} flexShrink={0}><Svg source={bars(rank ?? 4, hex)} alt={`priority ${name}`} width={14} height={14} /></Box>
-  }
-  return <Box minWidth={3} flexShrink={0}><Text bold color={theme}>{name}</Text></Box>
+const kitOf = (ui: any, e: any) => makeKit(ui, e.surface, { columns: (e.props as { bodyColumns?: number }).bodyColumns ?? 100, letters: LETTERS })
+
+// A dropdown: its trigger, and under it the menu while it is the one open. The terminal steps to the next value.
+function pick(k: Kit, $: any, open: string, id: string, options: readonly { value: string; label: string }[], value: string, set: (v: string) => unknown, letter?: string) {
+  const d = k.Dropdown({
+    id, value, options: [...options], open: open === id, letter,
+    onToggle: () => update($, openMenu, o => (o === id ? '' : id)),
+    onPick: (v: string) => Promise.all([update($, openMenu, () => ''), set(v)]),
+  })
+  return <k.Box key={`menu:${id}`} position="relative" flexShrink={0}>{d.trigger}{d.menu}</k.Box>
 }
 
-// A count of failing services: a service icon in the priority's colour, not its bars, which read as a count of errors.
-function serviceIcon(ui: any, look: Look, rank: number | null, n: number) {
+// A priority as people say it: High, Medium or Low, in its tone.
+const priorityTag = (k: Kit, id: string, rank: number | null | undefined, name: string) => k.Tag({ id, text: name, tone: toneOfRank(rank), emphasis: 'plain' })
+
+// A count of failing services: a service icon in the priority's tone; the words go to screen readers and the terminal.
+function serviceCount(k: Kit, rank: number | null, n: number) {
   const name = rank ? PRIORITY_NAMES[rank - 1]! : 'none'
-  const tone: Tone = rank === 1 ? 'error' : rank === 2 ? 'warning' : 'muted'
-  return <ui.Box key="icon" minWidth={2} flexShrink={0}>{look.icon('group', tone, plural(n, `${name} service`), name)}</ui.Box>
+  return k.Icon({ id: `services:${rank}`, name: 'project', role: ROLE_OF[toneOfRank(rank)], alt: plural(n, `${name} service`), glyph: name })
 }
 
 // High, Medium or Low; a run stored before they had names keeps its own.
 const nameOf = (p: Problem) => (p.priority != null && PRIORITY_NAMES[p.priority - 1]) || p.priorityName || (p.priority == null ? 'P–' : `P${p.priority}`)
 
-type Look = ReturnType<typeof surfaceLook>
-
 // A paused schedule, said in a pane's header: resuming it is in Config.
-function pausedNote(ui: any, look: Look, pausedAt: string | null | undefined) {
-  const { Box, Text } = ui
+function pausedNote(k: Kit, pausedAt: string | null | undefined) {
   if (!pausedAt) return null
   return (
-    <Box key="paused" flexDirection="row" alignItems="center">
-      {look.icon('pause', 'warning', 'Scheduled runs paused')}<Text color="warning">Schedule paused</Text>
-    </Box>
+    <k.Box key="paused" flexDirection="row" columnGap={1} alignItems="center">
+      {k.Icon({ id: 'paused', name: 'pause', alt: 'Scheduled runs paused', role: 'warning', glyph: '' })}
+      {k.Tag({ id: 'paused-text', text: 'Schedule paused', tone: 'warning', emphasis: 'plain' })}
+    </k.Box>
   )
 }
 
-function muteControl(ui: any, look: Look, $: any, quiet: boolean) {
-  const { Box, Button } = ui
-  return (
-    <Button key="mute" variant="secondary" hotkey={look.hotkey('m')} label={quiet ? 'Unmute all' : 'Mute all'} onPress={() => toggleMute($)} />
-  )
-}
+const muteControl = (k: Kit, $: any, quiet: boolean) => k.Action({ id: 'mute', label: quiet ? 'Unmute all' : 'Mute all', icon: quiet ? 'bell-off' : 'bell', letter: 'mute', onPress: () => toggleMute($) })
 
 // The engine's Button has no disabled state: while its part runs, a plain line takes its place.
-function refreshControl(ui: any, look: Look, $: any, part: Part | 'all', busy: Part | 'all' | null, since: string | null) {
-  const { Button, Text, Box } = ui
-  const key = part === 'all' ? 'check' : `check:${part}`
+function refreshControl(k: Kit, $: any, part: Part | 'all', busy: Part | 'all' | null, since: string | null) {
   // Only the shared state: after a reload the press may run in the old module, whose `runHere` this one can't see.
   if (busy === part) {
-    return <Box key={part === 'all' ? 'refreshing' : `refreshing:${part}`} flexShrink={0}><Text dimColor>{`Refreshing · since ${since ? time(since) : 'now'}`}</Text></Box>
+    return (
+      <k.Box key={part === 'all' ? 'refreshing' : `refreshing:${part}`} flexShrink={0} flexDirection="row" columnGap={1}>
+        <k.Text dimColor>Refreshing</k.Text><k.Text dimColor>{`since ${since ? time(since) : 'now'}`}</k.Text>
+      </k.Box>
+    )
   }
-  return <Button key={key} variant="secondary" hotkey={look.hotkey('r')} label={look.refresh} onPress={() => checkNow($, part)} />
+  return k.Action({ id: part === 'all' ? 'refresh' : `refresh:${part}`, label: 'Refresh', icon: 'refresh', letter: 'refresh', onPress: () => checkNow($, part) })
 }
 
-// How a surface draws marks: our Svgs on the desktop; plain words in the terminal, which draws no Svg.
-function surfaceLook(ui: any, surface: string) {
-  const { Box, Text, Button } = ui
-  const Svg = 'Svg' in ui && surface !== 'terminal' ? ui.Svg : undefined
-  const isTerminal = !Svg
-  return {
-    isTerminal,
-    refresh: isTerminal ? 'Refresh' : '↻',
-    // Hotkeys are for the keyboard-driven terminal; on the desktop their badges only add noise.
-    hotkey: (key: string) => (isTerminal ? key : undefined),
-    // Column widths in cells, so a card's rows line up: an icon, a value, an alert line such as `above 19`.
-    iconWidth: isTerminal ? 0 : 2,
-    valueWidth: 8,
-    // A Box has no one-sided border: on the desktop a hairline image as wide as the pane, in the terminal a dim rule.
-    divider: (key: string) =>
-      // Clipped: the image is wider than any pane, and must not widen the card it sits in.
-      // One line high: the terminal's rule wraps out of sight instead of ending in an ellipsis.
-      <Box key={key} flexShrink={0} marginY={Svg ? 1 : 0} minWidth={0} overflow="hidden" height={Svg ? undefined : 1}>
-        {Svg
-          ? <Svg source={HAIRLINE} alt="separator" height={1} />
-          : <Text dimColor wrap="wrap">{'─'.repeat(400)}</Text>}
-      </Box>,
-    // A reviewer: their picture in a circle, a check badge for approved, a cross for changes; a letter when there's
-    // no picture. The terminal names them with their review.
-    avatar: (login: string, review: 'approved' | 'changes' | 'pending', picture?: string) =>
-      Svg
-        ? <Svg key={`rev:${login}`} source={avatarSvg(login, review, picture)} alt={`${login}: ${review === 'changes' ? 'changes requested' : review}`} width={20} height={20} />
-        : <Text key={`rev:${login}`} dimColor>{`${login} ${review === 'changes' ? 'changes' : review}`}</Text>,
-    // An entry's last runs, oldest first, in its priority's colour: a line on the desktop, block characters in the
-    // terminal, a gap where it was under its line.
-    sparkline: (values: (number | null)[], rank: number | null | undefined, threshold: number | null | undefined, alt: string, long = false) => {
-      const [hex, theme] = (rank != null && rank >= 1 && rank <= 3 ? PRIORITY_TONES[rank - 1]! : ['#8A8A8A', 'inactive']) as readonly [string, string]
-      return Svg
-        // Its size given: a drawing with none of its own is drawn at none on the desktop.
-        ? <Box key="spark" flexShrink={0}><Svg source={sparkSvg(values, hex, threshold, long ? 120 : 72)} alt={alt} width={long ? 120 : 72} height={20} /></Box>
-        : <Text key="spark" color={theme}>{spark(values).points.map(v => (v == null ? ' ' : '▁▂▃▄▅▆▇█'[Math.round(v * 7)])).join('')}</Text>
-    },
-    // An icon you press. A Button holds text, not an Svg: on the desktop an invisible Button lies over the Svg;
-    // the terminal presses a symbol any font has, as Claude's own marks are.
-    // VS Code draws every Button filled, plain or not: there an invisible one would show as a blank box, so it gets
-    // the terminal's symbol.
-    control: (key: string, name: keyof typeof MARKS, alt: string, onPress: () => void, hotkey?: string) =>
-      Svg && surface !== 'vscode'
-        ? (
-          <Box key={`icon:${key}`} position="relative" flexShrink={0}>
-            <Svg source={svg(name, 'muted')} alt={alt} width={16} height={16} />
-            <Box position="absolute" top={0} left={0}>
-              <Button key={key} plain onPress={onPress}><Text color="transparent">{'\u2003'}</Text></Button>
-            </Box>
-          </Box>
-        )
-        : <Button key={key} plain dimColor hotkey={hotkey} label={MARKS[name]} onPress={onPress} />,
-    // `word` replaces the icon's own terminal word, for icons that mean different things (a CI dot).
-    icon: (name: IconName, tone: Tone, alt: string, word = WORDS[name]) =>
-      Svg
-        ? <Svg source={svg(name, tone)} alt={alt} width={16} height={16} />
-        : word && <Text color={TONES[tone][1]}>{word}</Text>,
-  }
+// Page numbers under a long list: ‹ 1 2 3 … 10 ›, the page shown as the main button. Nothing for one page.
+function pager(k: Kit, key: string, page: number, pages: number, go: (n: number) => unknown) {
+  if (pages <= 1) return null
+  const shown = pages <= 7 ? Array.from({ length: pages }, (_, i) => i + 1)
+    : [...new Set([1, page - 1, page, page + 1, pages].filter(n => n >= 1 && n <= pages))].sort((a, b) => a - b)
+  const items: unknown[] = []
+  if (page > 1) items.push(k.Action({ id: `${key}-prev`, label: '‹', onPress: () => go(page - 1) }))
+  shown.forEach((n, i) => {
+    if (i > 0 && n - shown[i - 1]! > 1) items.push(<k.Text key={`${key}-gap:${n}`} dimColor>…</k.Text>)
+    items.push(k.Action({ id: `${key}:${n}`, label: String(n), primary: n === page, onPress: () => go(n) }))
+  })
+  if (page < pages) items.push(k.Action({ id: `${key}-next`, label: '›', onPress: () => go(page + 1) }))
+  return <k.Box key={`${key}-pager`} flexDirection="row" columnGap={1} alignItems="center">{items}</k.Box>
+}
+
+// One query over its line: its priority, the value as a link to Datadog, its label and alert line; under it what it
+// reads, the chart, since when and up or down; the bell and Investigate at the end.
+function queryRow(k: Kit, $: any, surface: string, card: string, p: Problem, r: Result, look: { narrow: boolean; wide: boolean; off: boolean }) {
+  const { color } = k.tokens
+  const key = `${card}:${p.label}`
+  const t = p.trend
+  const tone = toneOfRank(p.priority)
+  // Up or down against the last run: what an on-call glance needs, not the threshold it crossed.
+  const moved = p.raw != null && t?.previous != null && p.raw !== t.previous
+    ? (p.raw > t.previous ? ['↑', color.danger] as const : ['↓', color.success] as const) : null
+  const since = sinceText(p)
+  const detail = (charted(p) || since || t?.isNew || moved) && (
+    <k.Box key={`detail:${key}`} flexDirection="row" columnGap={1} alignItems="center">
+      {look.wide && k.Icon({ id: `source:${key}`, name: p.source === 'logs' ? 'log' : p.source, alt: p.source, glyph: '' })}
+      {t?.isNew && k.Tag({ id: `new:${key}`, text: 'new', tone: 'info', emphasis: 'plain' })}
+      {charted(p) && k.Sparkline({
+        id: `spark:${key}`, values: fromStart(t!.values), threshold: p.threshold ?? undefined, role: ROLE_OF[tone],
+        alt: `${p.label} over the last ${plural(t!.values.length, 'run')}`, width: look.narrow ? undefined : 120,
+      })}
+      {since && <k.Text key={`since:${key}`} dimColor wrap="truncate-end">{since}</k.Text>}
+      {moved && <k.Text key={`moved:${key}`} color={moved[1]}>{moved[0]}</k.Text>}
+    </k.Box>
+  )
+  const bell = p.notify === false
+    ? k.Icon({ id: `quiet:${key}`, name: 'bell-off', alt: 'notifications off in the config', glyph: 'quiet' })
+    : k.IconButton({ id: `bell:${entryKey(p)}`, icon: look.off ? 'bell-off' : 'bell', alt: look.off ? 'notifications off' : 'notifications on', onPress: () => toggleEntry($, p) })
+  return k.TreeRow({
+    id: `q:${key}`, name: p.label, depth: 0, selected: false,
+    leading: priorityTag(k, `priority:${key}`, p.priority, nameOf(p)),
+    ref: { text: p.value, href: p.link, onOpen: (href: string) => openWith($, href) },
+    count: p.alert,
+    detail: detail || undefined,
+    reveal: { pinned: true, children: <k.Box key={`actions:${key}`} flexDirection="row" columnGap={1} alignItems="center">{bell}{k.IconButton({ id: `inv:${entryKey(p)}`, icon: 'investigate', alt: 'Investigate', onPress: () => investigate($, r, [p], surface) })}</k.Box> },
+  })
 }

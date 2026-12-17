@@ -148,6 +148,7 @@ declare module 'claude-code' {
       customFor: string | null
       /** The Custom input's text, for Save. */
       cronDraft: string
+      openMenu: string
     }
   }
 }
