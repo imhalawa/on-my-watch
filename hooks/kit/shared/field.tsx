@@ -2,7 +2,7 @@ import type { Surface } from '../surface'
 
 export type FieldLayout = { id: string; label: string; required?: boolean; hint?: string; labelWidth?: number; children?: any }
 
-/** The label before the control, `labelWidth` cells wide; above it when the room is narrow. The required mark is `*` and the word "required" is in the hint's place for a screen reader's sake: the mark is a shape, not a colour. */
+/** The word "required" sits in the hint's place for screen readers: the `*` mark alone is a shape. */
 export function fieldRow(k: Surface, p: FieldLayout) {
   const { color, space, type } = k.tokens
   const label = (

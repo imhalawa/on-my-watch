@@ -5,7 +5,6 @@ import { nameTail, refButton, refInline } from '../../shared/tree-name'
 import type { Surface } from '../../surface'
 import type { TreeRowProps } from './types'
 
-/** Tree lines in box-drawing glyphs: `│ ` per ancestor with later siblings, then `├─` (or `└─` for a last child) before the icon. Root rows have no line. A ▾ or ▸ for parents, an `accent` name for the selection. A reason is a second line under the name; time dropped when narrow. */
 function trunk(p: TreeRowProps) {
   if (p.depth === 0) return ''
   const ends = p.last ?? []
@@ -13,14 +12,12 @@ function trunk(p: TreeRowProps) {
   return `${trunks}${ends[p.depth - 1] ? '└' : '├'}─`
 }
 
-/** The tree line on a row's later lines: each ancestor's `│ ` while it has later siblings, the row's own `│ ` while it does, then a `│` under its icon while its children are shown below. */
 function trunkBelow(p: TreeRowProps) {
   const ends = p.last ?? []
   const above = p.depth === 0 ? '' : `${Array.from({ length: p.depth - 1 }, (_, i) => (ends[i] ? '  ' : '│ ')).join('')}${ends[p.depth - 1] ? '  ' : '│ '}`
   return `${above}${p.chevron?.open ? '│' : ' '}`
 }
 
-/** One row of the terminal tree. */
 export function terminal(k: Surface, p: TreeRowProps) {
   const { color, space, type } = k.tokens
   const scope = scopeOf(p.id)
@@ -55,7 +52,6 @@ export function terminal(k: Surface, p: TreeRowProps) {
         </k.Box>
       )}
       {p.base && p.depth === 0 && (
-        // `┬` where the first child's `├─` or `└─` leaves it, in the column the root's own trunk uses. A root with no chevron is always open; a closed chevron has no children shown, so a plain line.
         <k.Box key={`base:${p.id}`} height={1} overflow="hidden" flexShrink={0}>
           <k.Text color={color.muted} wrap="wrap">{`${p.chevron && !p.chevron.open ? '─' : '┬'}${'─'.repeat(300)}`}</k.Text>
         </k.Box>

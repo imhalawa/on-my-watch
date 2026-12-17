@@ -342,7 +342,16 @@ const optionsOf = async (ui: any, id: string) => {
 }
 const labelOf = async (ui: any, key: string) => (await ui.findAll({ key }))[0].props.label
 // Whether a chip, switcher option or action is drawn in the accent: the chosen one.
-const lit = async (ui: any, key: string) => JSON.stringify((await ui.findAll({ key }))[0]).includes('"color":"suggestion"')
+// A control draws its outline on the Box around its invisible press Button: the chip, the switcher option or the action.
+// Off is the strong border; the chosen one takes the accent.
+const OFF_BORDER = '#8F8C84'
+const lit = async (ui: any, key: string) => {
+  for (const box of [key.replace(/^chip-button:/, 'chip:'), `option:${key}`, `action:${key}`]) {
+    const node = (await ui.findAll({ key: box }))[0]
+    if (node) return node.props.borderColor !== OFF_BORDER
+  }
+  throw new Error(`no control drawn for ${key}`)
+}
 
 test('wide, a row says what it reads; medium and narrow drop it so the label keeps its room', async ($, on) => {
   const alts = async (columns: number) => {

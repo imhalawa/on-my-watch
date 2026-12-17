@@ -69,7 +69,6 @@ type Bound = { [N in keyof typeof PARTS]: (p: Parameters<(typeof PARTS)[N]>[1]) 
 
 export type Kit = Surface & Bound
 
-/** One kit per surface: host elements, capabilities, tokens, and every part bound to the surface, usable as a JSX tag. */
 export function makeKit(ui: any, surface: string, options: Options = {}): Kit {
   const k = surfaceOf(ui, surface, options)
   const bound = Object.fromEntries(Object.entries(PARTS).map(([name, part]) => [name, (p: any) => (part as any)(k, p)])) as Bound
