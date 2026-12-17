@@ -34,6 +34,7 @@ const priorityFilter = atom({ plugin: 'on-my-watch', key: 'priorityFilter' } as 
 const nameFilter = atom({ plugin: 'on-my-watch', key: 'nameFilter' } as const, '')
 const envFilter = atom({ plugin: 'on-my-watch', key: 'envFilter' } as const, '')
 const choices = atom({ plugin: 'on-my-watch', key: 'choices' } as const, { names: [], envs: [], envGroups: {}, priorities: [], bots: ['dependabot'] })
+const expandedRows = atom({ plugin: 'on-my-watch', key: 'expandedRows' } as const, [] as string[])
 const quietEntries = atom({ plugin: 'on-my-watch', key: 'quietEntries' } as const, [])
 const groupPrs = atom({ plugin: 'on-my-watch', key: 'groupPrs' } as const, true)
 const watchView = atom({ plugin: 'on-my-watch', key: 'watchView' } as const, 'latest')
@@ -916,13 +917,14 @@ export const register: Register = on => {
       r, archived: view === 'archived', busy, since, pausedAt, columns: (e.props as { bodyColumns?: number }).bodyColumns,
       windows, window: await read($, watchWindow),
       priorities: priorityOptions, priority: chosenPriority, names: nameOptions, name: chosenName, envs: envOptions, env: chosenEnv,
-      quiet: quietOnes,
+      quiet: quietOnes, expanded: await read($, expandedRows),
       on: {
         pick: (id, v) => (
           id === 'window' ? update($, watchWindow, () => v).then(() => checkNow($, 'watch'))
             : id === 'priorities' ? update($, priorityFilter, () => v)
               : id === 'names' ? update($, nameFilter, () => v)
                 : update($, envFilter, () => v)),
+        expand: key => update($, expandedRows, list => (list.includes(key) ? list.filter(x => x !== key) : [...list, key])),
         refresh: part => checkNow($, part),
         history: () => openHistory($),
         back: () => update($, watchView, () => 'latest'),

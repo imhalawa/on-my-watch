@@ -19,6 +19,8 @@ export type WatchProps = {
   envs: Opt[]; env: string
   /** Entry keys whose notifications are off. */
   quiet: string[]
+  /** Entry keys whose Chart is open under the row. */
+  expanded?: string[]
   /** The columns the pane has, when the host says; a view of the kit alone assumes a wide one. */
   columns?: number
   on: {
@@ -28,6 +30,7 @@ export type WatchProps = {
     history: () => unknown
     back: () => unknown
     toggle: (p: Problem) => unknown
+    expand?: (key: string) => unknown
     investigate: (p: Problem) => unknown
     open: (href: string) => unknown
     signIn: () => unknown
@@ -62,7 +65,7 @@ const gap = (k: Kit, id: string) => <k.Box key={`gap:${id}`} height={0.5} flexSh
 
 // One query over its line: its priority, the value as a link to Datadog, its label and alert line; under it what it
 // reads, the chart, since when and up or down; the bell and Investigate at the end.
-export function queryRow(k: Kit, card: string, p: Problem, look: { narrow: boolean; wide: boolean; inline: boolean; tight: boolean; off: boolean; columns: number; same?: { alert: string; since: string }; slots?: { trend: boolean; alert: boolean; since: boolean }; fit?: { name: number; env: number }; allNew?: boolean }, on: WatchProps['on']) {
+export function queryRow(k: Kit, card: string, p: Problem, look: { narrow: boolean; wide: boolean; inline: boolean; tight: boolean; off: boolean; columns: number; same?: { alert: string; since: string }; slots?: { trend: boolean; alert: boolean; since: boolean }; fit?: { name: number; env: number }; allNew?: boolean; open?: boolean }, on: WatchProps['on']) {
   const { color } = k.tokens
   const key = `${card}:${p.label}@${p.env}`
   const t = p.trend
@@ -109,7 +112,16 @@ export function queryRow(k: Kit, card: string, p: Problem, look: { narrow: boole
     // A column no row of the run fills (an archived run has no charts) is left out, and the others take its room.
     <k.Box key={`detail:${key}`} flexDirection="row" columnGap={look.wide ? 2 : 1} alignItems="center">{bars}{envCell}{(look.slots?.trend ?? true) && trend}{(look.slots?.alert ?? true) && overArrow}{(look.slots?.since ?? true) && sinceSlot}</k.Box>
   )
-  return k.TreeRow({
+  // What the run has seen, for the Chart under an opened row: the values, the limit, and where the latest stretch over the limit began.
+  const values = t?.values ?? []
+  const atOrOver = p.threshold == null ? 0 : values.length - 1 - values.map(v => v != null && v >= p.threshold!).lastIndexOf(false)
+  const crossed = atOrOver > 0 && atOrOver < values.length ? values.length - atOrOver : null
+  const chart = look.open && values.length > 0 && k.Chart({
+    id: `chart:${key}`, title: p.label, values, limit: p.threshold ?? undefined, buckets: values.length + (values.length % 2),
+    marker: crossed == null ? undefined : { at: crossed, label: 'crossed' }, from: `-${values.length} runs`, to: 'now',
+    alt: `${p.label} over the last ${plural(values.length, 'run')}${p.threshold == null ? '' : `, limit ${p.threshold}`}`,
+  })
+  const row = k.TreeRow({
     id: `q:${key}`, name: p.label, depth: 0, selected: false,
     // `leading` is a 16px status icon in TreeRow: each priority has its own shape, so colour is never the only cue, and its name is the icon's alt.
     leading: k.Icon({ id: `type:${key}`, name: p.source === 'logs' ? 'log' : p.source, role: ROLE_OF[tone], alt: p.source, glyph: '' }),
@@ -119,12 +131,13 @@ export function queryRow(k: Kit, card: string, p: Problem, look: { narrow: boole
     detail, detailPlacement: look.inline ? 'inline' : 'below', nameWidth: look.inline ? look.fit?.name ?? (look.wide ? NAME_CELLS : MEDIUM_NAME_CELLS) : undefined,
     // The value is what the owner scans for: a column of its own width, in the text colour, bold.
     // In a side pane the detail starts at the row's left edge and no chevron slot is kept: every pixel goes to the information.
-    compact: true, detailAlign: 'start', reserve: { chevron: false, meta: false },
+    compact: true, detailAlign: 'start', reserve: { meta: false }, chevron: { open: !!look.open, onToggle: () => on.expand?.(entryKey(p)) },
     refWidth: look.tight ? 3 : look.narrow ? 4 : 5, refEmphasis: 'strong',
     // In a side pane the buttons end the detail line instead: beside the name they would wrap it.
     // In a side pane the buttons go on the chart's line: beside the name they would push it under its count.
     reveal: look.tight ? undefined : { pinned: true, slots: 2, children: actions },
   })
+  return chart ? <k.Box key={`open:${key}`} flexDirection="column">{row}<k.Box key={`chart-pad:${key}`} paddingX={1}>{chart}</k.Box></k.Box> : row
 }
 
 export function WatchView(k: Kit, p: WatchProps) {
@@ -265,7 +278,7 @@ export function WatchView(k: Kit, p: WatchProps) {
                     <Box key={`slot:${id}:${service}:${q.label}@${q.env}`} flexDirection="column">
                       {gap(k, `row-gap:${id}:${service}:${q.label}@${q.env}`)}
                       {at > 0 && <>{k.Divider({ id: `row-rule:${id}:${service}:${q.label}@${q.env}`, direction: 'horizontal', variant: 'dashed', tone: 'strong' })}{gap(k, `row-rule-gap:${id}:${service}:${q.label}@${q.env}`)}</>}
-                      {queryRow(k, `${id}:${service}`, q, { narrow, wide, inline, tight, columns: p.columns ?? k.columns, off: p.quiet.includes(entryKey(q)), same, slots, fit, allNew }, on)}
+                      {queryRow(k, `${id}:${service}`, q, { narrow, wide, inline, tight, columns: p.columns ?? k.columns, off: p.quiet.includes(entryKey(q)), open: (p.expanded ?? []).includes(entryKey(q)), same, slots, fit, allNew }, on)}
                     </Box>
                   ))}
                 </Box>
