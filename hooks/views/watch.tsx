@@ -111,7 +111,7 @@ export function queryRow(k: Kit, card: string, p: Problem, look: { narrow: boole
     // In a side pane the detail starts at the row's left edge and no chevron slot is kept: every pixel goes to the information.
     detailAlign: flowing ? 'start' : 'name', reserve: { chevron: false },
     refWidth: look.narrow || look.tight ? undefined : 5, refEmphasis: 'strong',
-    // In a side pane the buttons would eat the width the information needs: they go on a line of their own, under it.
+    // In a side pane the buttons end the detail line instead: beside the name they would wrap it.
     reveal: look.tight ? undefined : { pinned: true, slots: 2, children: actions },
   })
 }

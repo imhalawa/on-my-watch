@@ -148,7 +148,7 @@ export function desktop(k: Surface, p: TreeRowProps) {
       )}
       </k.Box>
       {p.detail && !inline && (
-        <k.Box key={`detail:${p.id}`} flexDirection="row" minWidth={0} paddingRight={SLOT * (p.reveal?.slots ?? 1)}>
+        <k.Box key={`detail:${p.id}`} flexDirection="row" minWidth={0}>
           {space_(k, `detail-indent:${p.id}`, INSET + PITCH * p.depth + (bare(p) ? 0 : CHEVRON) + GAP + (p.detailAlign === 'start' ? 0 : 16))}
           <k.Box key={`detail-body:${p.id}`} minWidth={0} flexShrink={1} paddingLeft={p.detailAlign === 'start' ? 0 : space.gap}>{p.detail}</k.Box>
         </k.Box>
