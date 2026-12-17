@@ -150,7 +150,7 @@ export function WatchView(k: Kit, p: WatchProps) {
               </Box>
               <Box flexDirection="row" columnGap={2} alignItems="center" flexShrink={0} flexGrow={1} justifyContent="flex-end">
                 {pausedNote(k, p.pausedAt)}
-                {k.Action({ id: 'history', label: 'History', icon: 'history', letter: 'history', onPress: on.history })}
+                {k.Action({ id: 'history', label: 'History', icon: 'history', role: 'info', letter: 'history', onPress: on.history })}
                 {refresh('watch')}
               </Box>
             </Box>

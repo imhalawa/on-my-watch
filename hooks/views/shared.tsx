@@ -37,7 +37,7 @@ export function refreshLine(k: Kit, part: Part | 'all', busy: Part | 'all' | nul
       </k.Box>
     )
   }
-  return k.Action({ id: part === 'all' ? 'refresh' : `refresh:${part}`, label: 'Refresh', icon: 'refresh', letter: 'refresh', onPress: onRefresh })
+  return k.Action({ id: part === 'all' ? 'refresh' : `refresh:${part}`, label: 'Refresh', icon: 'refresh', role: 'info', letter: 'refresh', onPress: onRefresh })
 }
 
 // While a menu is open, a transparent button behind it covers the pane: a press anywhere else closes the menu.
