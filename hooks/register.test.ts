@@ -228,6 +228,8 @@ test('every priority level is named on its row; the header counts only the urgen
     ;(n?.children ?? []).forEach(walk)
   }
   for (const row of await ui.findAll({ type: 'Box' })) if (/^q:/.test(String((row as any).key))) walk(row)
+  // Five levels, five different icons: no priority is told apart by colour alone.
+  expect(shapes.size).toBe(5)
   expect(alts.map(a => a.replace(/^\w+, /, '')).sort()).toEqual(['High priority', 'Low priority', 'Medium priority', 'P4 priority', 'P5 priority'])
 })
 

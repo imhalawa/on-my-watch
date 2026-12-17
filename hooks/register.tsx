@@ -3,7 +3,7 @@ import type { Register } from 'claude-code'
 
 import { makeKit, type ColorRole, type Kit, type Tone } from './kit'
 import type { Part, Problem, PullRequest, Result } from '../types'
-import { RANKS, ROLE_OF, charted, day, entryKey, fromStart, iconOfRank, nameOf, plural, rankName, refreshed, short, sinceText, time, toneOfRank, when } from './views/format'
+import { RANKS, ROLE_OF, charted, day, entryKey, fromStart, nameOf, plural, priorityIcon, rankName, refreshed, short, sinceText, time, toneOfRank, when } from './views/format'
 import { dismiss, pausedNote, pickMenu, refreshLine } from './views/shared'
 import { VIEW_TOKENS } from './views/tokens'
 import { WatchView } from './views/watch'
@@ -958,7 +958,7 @@ export const register: Register = on => {
                     : RANKS.flatMap(rank => {
                       const n = (run.labels ?? []).filter(l => l.priority === rank).reduce((sum, l) => sum + l.count, 0)
                       const name = rankName(rank)
-                      return n > 0 ? [{ icon: iconOfRank(rank), role: ROLE_OF[toneOfRank(rank)], text: String(n), alt: plural(n, `${name} service`), glyph: name }] : []
+                      return n > 0 ? [{ icon: priorityIcon(rank), role: ROLE_OF[toneOfRank(rank)], text: String(n), alt: plural(n, `${name} service`), glyph: name }] : []
                     }),
                 // What went wrong, as the checker kept it: the fix it needs and what pup or gh said.
                 detail: run.status === 'failed' && run.reason ? <Text dimColor wrap="truncate-end">{run.reason}</Text> : undefined,

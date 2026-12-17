@@ -1,7 +1,7 @@
 // Compositions several panes share: parts of the kit put together, nothing host-specific.
 import type { Kit } from '../kit'
 import type { Part } from '../../types'
-import { LEVELS, ROLE_OF, filledOf, plural, rankName, time, toneOfRank } from './format'
+import { ROLE_OF, plural, priorityIcon, rankName, time, toneOfRank } from './format'
 
 export type Opt = { value: string; label: string }
 
@@ -11,12 +11,12 @@ export function pickMenu(k: Kit, p: { id: string; options: readonly Opt[]; value
   return <k.Box key={`menu:${p.id}`} position="relative" flexShrink={0}>{d.trigger}{d.menu}</k.Box>
 }
 
-// A priority drawn as bars, the most urgent with all filled, in its tone: shape and colour say it, the name goes to screen readers.
+// A priority as its own icon in its tone; the name goes to screen readers and the terminal.
 export function level(k: Kit, id: string, rank: number | null | undefined, alt: string) {
-  return k.Level({ id, filled: filledOf(rank), of: LEVELS, role: ROLE_OF[toneOfRank(rank)], alt })
+  return k.Icon({ id, name: priorityIcon(rank), role: ROLE_OF[toneOfRank(rank)], alt, glyph: rankName(rank) })
 }
 
-// A count of failing services: the priority's bars; the words go to screen readers and the terminal.
+// A count of failing services: the priority's icon.
 export function serviceCount(k: Kit, rank: number | null, n: number) {
   return level(k, `services:${rank}`, rank, plural(n, `${rankName(rank)} service`))
 }
