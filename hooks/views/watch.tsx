@@ -131,7 +131,7 @@ export function queryRow(k: Kit, card: string, p: Problem, look: { narrow: boole
     id: `q:${key}`, name: p.label, depth: 0, selected: false,
     // `leading` is a 16px status icon in TreeRow: each priority has its own shape, so colour is never the only cue, and its name is the icon's alt.
     leading: k.Icon({ id: `type:${key}`, name: p.source === 'logs' ? 'log' : p.source, role: ROLE_OF[tone], alt: p.source, glyph: '' }),
-    ref: { text: p.value, href: p.link, onOpen: on.open },
+    ref: { text: p.value, role: 'info', href: p.link, onOpen: on.open },
     // Wide: one line, with a fixed name column so the environment, chart and since start at the same x on every row.
     // Medium and narrow: the detail goes under the name, where it can't be cut or push the name into a wrap.
     detail, detailPlacement: look.inline ? 'inline' : 'below', nameWidth: look.wide ? NAME_CELLS : look.inline ? MEDIUM_NAME_CELLS : undefined,
