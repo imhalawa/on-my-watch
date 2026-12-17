@@ -51,7 +51,7 @@ export function queryRow(k: Kit, card: string, p: Problem, look: { narrow: boole
       {look.wide && k.Icon({ id: `source:${key}`, name: p.source === 'logs' ? 'log' : p.source, alt: p.source, glyph: '' })}
       {t?.isNew && k.Tag({ id: `new:${key}`, text: 'new', tone: 'info', emphasis: 'plain' })}
       {charted(p) && k.Sparkline({
-        id: `spark:${key}`, values: fromStart(t!.values), threshold: p.threshold ?? undefined, role: ROLE_OF[tone],
+        id: `spark:${key}`, values: fromStart(t!.values), role: ROLE_OF[tone],
         alt: `${p.label} over the last ${plural(t!.values.length, 'run')}`, width: look.narrow ? undefined : 120,
       })}
       {since && <k.Text key={`since:${key}`} dimColor wrap="truncate-end">{since}</k.Text>}
@@ -151,23 +151,26 @@ export function WatchView(k: Kit, p: WatchProps) {
         const first = list[0]!
         const id = `card:${first.name}@${first.env}`
         // A card: name and environment under its most urgent priority, then one row per query over its line.
-        return k.Section({
-          id, title: first.name,
-          trailing: (
-            <Box key={`card-tags:${id}`} flexDirection="row" columnGap={2} alignItems="center">
-              {/* Words, not boxed tags: the priority in its tone, the environment dim. */}
-              <Text key={`${id}:priority`} color={k.tokens.color[ROLE_OF[toneOfRank(first.priority)]]}>{nameOf(first)}</Text>
-              <Text key={`${id}:env`} dimColor>{first.env}</Text>
+        // No outline: the title row and the whitespace above it set a card apart.
+        return (
+          <Box key={id} flexDirection="column" marginTop={0.5}>
+            <Box key={`head:${id}`} flexDirection="row" alignItems="center" columnGap={2}>
+              <Box key={`title:${id}`} flexGrow={1} minWidth={0}><Text bold>{first.name}</Text></Box>
+              <Box key={`card-tags:${id}`} flexDirection="row" columnGap={2} alignItems="center" flexShrink={0}>
+                {/* Words, not boxed tags: the priority in its tone, the environment dim. */}
+                <Text key={`${id}:priority`} color={k.tokens.color[ROLE_OF[toneOfRank(first.priority)]]}>{nameOf(first)}</Text>
+                <Text key={`${id}:env`} dimColor>{first.env}</Text>
+              </Box>
             </Box>
-          ),
-          // Every service gets its heading, one query or many, so every card reads the same way.
-          children: [...new Set(list.map(q => q.service ?? ''))].map(service => (
-            <Box key={`svc:${id}:${service}`} flexDirection="column">
-              {service && <Text key={`svc-name:${id}:${service}`} bold dimColor wrap="truncate-end">{service}</Text>}
-              {list.filter(q => (q.service ?? '') === service).map(q => queryRow(k, `${id}:${service}`, q, { narrow, wide, off: p.quiet.includes(entryKey(q)) }, on))}
-            </Box>
-          )),
-        })
+            {/* Every service gets its heading, one query or many, so every card reads the same way. */}
+            {[...new Set(list.map(q => q.service ?? ''))].map(service => (
+              <Box key={`svc:${id}:${service}`} flexDirection="column">
+                {service && <Text key={`svc-name:${id}:${service}`} bold dimColor wrap="truncate-end">{service}</Text>}
+                {list.filter(q => (q.service ?? '') === service).map(q => queryRow(k, `${id}:${service}`, q, { narrow, wide, off: p.quiet.includes(entryKey(q)) }, on))}
+              </Box>
+            ))}
+          </Box>
+        )
       })}
 
       {r.errors.map(err => <Text key={`error:${err}`} dimColor wrap="truncate-end">{err}</Text>)}

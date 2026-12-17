@@ -200,7 +200,8 @@ test('one card per name and environment, the most urgent first, a row per query 
   expect(JSON.stringify(counted).match(/\d+ (High|Medium|Low) services?/g)).toEqual(['1 High service', '1 Medium service', '1 Low service'])
   const cards = (await ui.findAll({ type: 'Box' })).map((b: any) => String(b.key)).filter(k => /^card:[^:]+$/.test(k))
   expect(cards).toEqual(['card:API@Production', 'card:Worker@Staging'])
-  expect((await ui.findAll({ key: 'card:API@Production' }))[0].props.borderStyle).toBe('round')
+  // Watch cards carry no outline.
+  expect((await ui.findAll({ key: 'card:API@Production' }))[0].props.borderStyle).toBeUndefined()
   expect(await ui.find({ key: 'card:API@Production', text: /API.*Production.*Error logs.*Slow requests/ })).toBeDefined()
   expect(await ui.find({ key: ROW('Error logs'), text: /72.*Error logs.*High, above 20/ })).toBeDefined()
 })
