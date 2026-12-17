@@ -63,7 +63,7 @@ const gap = (k: Kit, id: string) => px(k, `gap:${id}`, 9)
 
 // One query over its line: its priority, the value as a link to Datadog, its label and alert line; under it what it
 // reads, the chart, since when and up or down; the bell and Investigate at the end.
-export function queryRow(k: Kit, card: string, p: Problem, look: { narrow: boolean; wide: boolean; inline: boolean; tight: boolean; off: boolean; columns: number; same?: { alert: string; since: string }; slots?: { trend: boolean; alert: boolean; since: boolean }; fit?: { name: number; env: number }; allNew?: boolean }, on: WatchProps['on']) {
+export function queryRow(k: Kit, card: string, p: Problem, look: { narrow: boolean; wide: boolean; inline: boolean; tight: boolean; off: boolean; columns: number; same?: { alert: string; since: string }; slots?: { trend: boolean; alert: boolean; since: boolean }; fit?: { name: number; env: number }; allNew?: boolean; chartCols?: number }, on: WatchProps['on']) {
   const { color } = k.tokens
   const key = `${card}:${p.label}@${p.env}`
   const t = p.trend
@@ -79,7 +79,7 @@ export function queryRow(k: Kit, card: string, p: Problem, look: { narrow: boole
   const envCell = <k.Box key={`env:${key}`} width={flowing ? undefined : look.fit?.env ?? (look.wide ? ENV_CELLS : MEDIUM_ENV_CELLS)} flexShrink={flowing ? 1 : 0} minWidth={0}><k.Text dimColor wrap="truncate-end">{p.env}</k.Text></k.Box>
   // One slot for the chart or `new`, so the words after it start at the same x on every row.
   const trend = (
-    <k.Box key={`trend:${key}`} width={flowing ? undefined : look.wide ? TREND_CELLS : MEDIUM_TREND_CELLS} flexShrink={0} flexDirection="row" alignItems="center">
+    <k.Box key={`trend:${key}`} width={flowing ? undefined : look.chartCols ? look.chartCols + 2 : look.wide ? TREND_CELLS : MEDIUM_TREND_CELLS} flexShrink={0} flexDirection="row" alignItems="center">
       {t?.isNew && !look.allNew && k.Tag({ id: `new:${key}`, text: 'new', tone: 'muted', emphasis: 'plain' })}
       {/* On a panel and 24px tall, so a small rise still reads against the threshold line. */}
       {charted(p) && <k.Box key={`chart:${key}`} flexShrink={0} backgroundColor={color.panel}>{k.Bars({
@@ -87,7 +87,7 @@ export function queryRow(k: Kit, card: string, p: Problem, look: { narrow: boole
         // The same scale in every chart, so a bar sits at the same height and runs compare; the bars at or past the line are red.
         limit: p.threshold ?? undefined,
         domain: p.threshold == null ? undefined : [0, Math.max(p.threshold * 1.5, ...t!.values.map(v => v ?? 0))],
-        alt: `${p.label} over the last ${plural(t!.values.length, 'run')}`, cols: flowing ? 6 : look.wide ? 25 : 9, rows: k.can.draw ? 24 / 18 : 1,
+        alt: `${p.label} over the last ${plural(t!.values.length, 'run')}`, cols: look.chartCols ?? (flowing ? 6 : look.wide ? 25 : 9), rows: k.can.draw ? 24 / 18 : 1,
       })}</k.Box>}
     </k.Box>
   )
@@ -181,6 +181,10 @@ export function WatchView(k: Kit, p: WatchProps) {
     name: Math.min(wide ? NAME_CELLS : MEDIUM_NAME_CELLS, Math.max(12, longest(q => q.label) + 1 + REF_CELLS)),
     env: Math.min(slots.trend || slots.since ? (wide ? ENV_CELLS : MEDIUM_ENV_CELLS) : 22, Math.max(8, longest(q => q.env) + 1)),
   }
+  // A bar is 4px, two to a column of 8px: as many columns as the longest run of values needs, up to what the width allows, so the chart is
+  // not a long empty axis; every row has the same, so the columns after it stay put.
+  const runs = Math.max(0, ...r.problems.filter(charted).map(q => fromStart(q.trend!.values).length))
+  const chartCols = Math.max(4, Math.min(narrow ? 6 : wide ? 25 : 9, Math.ceil(runs / 2)))
   const sameNote = [same.alert, same.since, allNew ? 'all new' : ''].filter(Boolean).join('  ')
   cards.sort((a, b) => rank(a[0]!) - rank(b[0]!) || a[0]!.name.localeCompare(b[0]!.name))
 
@@ -275,7 +279,7 @@ export function WatchView(k: Kit, p: WatchProps) {
                     <Box key={`slot:${id}:${service}:${q.label}@${q.env}`} flexDirection="column">
                       {gap(k, `row-gap:${id}:${service}:${q.label}@${q.env}`)}
                       {at > 0 && <>{k.Divider({ id: `row-rule:${id}:${service}:${q.label}@${q.env}`, direction: 'horizontal', variant: 'dashed', tone: 'strong' })}{gap(k, `row-rule-gap:${id}:${service}:${q.label}@${q.env}`)}</>}
-                      {queryRow(k, `${id}:${service}`, q, { narrow, wide, inline, tight, columns: p.columns ?? k.columns, off: p.quiet.includes(entryKey(q)), same, slots, fit, allNew }, on)}
+                      {queryRow(k, `${id}:${service}`, q, { narrow, wide, inline, tight, columns: p.columns ?? k.columns, off: p.quiet.includes(entryKey(q)), same, slots, fit, allNew, chartCols }, on)}
                     </Box>
                   ))}
                 </Box>
