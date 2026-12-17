@@ -385,7 +385,7 @@ test('in a side pane of 28 columns a row keeps the threshold and since whole, on
   expect(textOf(row)).toContain(`since ${clock(SINCE)}`)
   expect(textOf(row)).toContain('above 20')
   expect(await ui.find({ key: `detail-a:${ROW('Error logs').slice(2)}` })).toBeDefined()
-  expect(await ui.find({ key: `detail-b:${ROW('Error logs').slice(2)}` })).toBeDefined()
+  expect(await ui.find({ key: `detail-c:${ROW('Error logs').slice(2)}` })).toBeDefined()
 })
 test('medium, a row keeps its chart and since under the label', async ($, on) => {
   const { ui } = await mounted($, on, RESULT, at(80))

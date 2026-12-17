@@ -42,7 +42,7 @@ const ENV_CELLS = 18
 // The name column, in cells: the value, label and alert line.
 const NAME_CELLS = 28
 const ALERT_CELLS = 10
-const TIGHT_COLUMNS = 36
+const TIGHT_COLUMNS = 44
 const TREND_CELLS = 13
 const SINCE_CELLS = 13
 
@@ -78,12 +78,14 @@ export function queryRow(k: Kit, card: string, p: Problem, look: { narrow: boole
   )
   // The dashed line in the chart is the threshold; its words sit right after it.
   const over = <k.Box key={`alert:${key}`} width={look.wide ? ALERT_CELLS : undefined} flexShrink={look.tight ? 1 : 0} minWidth={0}><k.Text dimColor wrap="truncate-end">{p.alert}</k.Text></k.Box>
-  const sinceSlot = <k.Box key={`since-slot:${key}`} width={look.wide ? SINCE_CELLS : undefined} flexShrink={0}>{since && <k.Text key={`since:${key}`} dimColor wrap="truncate-end">{since}</k.Text>}</k.Box>
+  const sinceSlot = <k.Box key={`since-slot:${key}`} width={look.wide ? SINCE_CELLS : undefined} flexShrink={look.tight ? 1 : 0}>{since && <k.Text key={`since:${key}`} dimColor wrap="truncate-end">{since}</k.Text>}</k.Box>
   const arrow = moved && <k.Text key={`moved:${key}`} color={moved[1]}>{moved[0]}</k.Text>
   const detail = look.tight ? (
     <k.Box key={`detail:${key}`} flexDirection="column">
-      <k.Box key={`detail-a:${key}`} flexDirection="row" columnGap={1} alignItems="center">{bars}{envCell}{over}</k.Box>
-      <k.Box key={`detail-b:${key}`} flexDirection="row" columnGap={1} alignItems="center">{trend}{sinceSlot}{arrow}</k.Box>
+      <k.Box key={`detail-a:${key}`} flexDirection="row" columnGap={1} alignItems="center">{bars}{envCell}</k.Box>
+      {(charted(p) || t?.isNew) && <k.Box key={`detail-b:${key}`} flexDirection="row" alignItems="center">{trend}</k.Box>}
+      <k.Box key={`detail-c:${key}`} flexDirection="row" columnGap={1} alignItems="center">{over}{arrow}</k.Box>
+      {since && <k.Box key={`detail-d:${key}`} flexDirection="row" alignItems="center">{sinceSlot}</k.Box>}
     </k.Box>
   ) : (
     <k.Box key={`detail:${key}`} flexDirection="row" columnGap={look.narrow ? 1 : 2} alignItems="center">{bars}{envCell}{trend}{over}{sinceSlot}{arrow}</k.Box>
