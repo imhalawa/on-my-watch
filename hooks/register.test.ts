@@ -1,4 +1,14 @@
-import { expect, mock, test } from 'claude-code/testing'
+import { expect, mock, test as plain } from 'claude-code/testing'
+
+// Veneer's invisible press targets leave spaces and a line break in a container's text, so every text query lets `.` cross them.
+const dotAll = (query: any) => (query?.text instanceof RegExp && !query.text.flags.includes('s') ? { ...query, text: new RegExp(query.text.source, `${query.text.flags}s`) } : query)
+const loose = (ui: any) => Object.create(ui, {
+  find: { value: (query: any, ...rest: unknown[]) => ui.find(dotAll(query), ...rest) },
+  findAll: { value: (query: any, ...rest: unknown[]) => ui.findAll(dotAll(query), ...rest) },
+})
+const test = (name: string, run: ($: any, on: any) => unknown) => plain(name, ($: any, on: any) => run(Object.create($, {
+  ui: { value: Object.create($.ui, { mount: { value: async (...args: unknown[]) => loose(await $.ui.mount(...args)) } }) },
+}), on))
 
 // The clock time the row shows for an ISO stamp, in this machine's zone.
 const clock = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })
