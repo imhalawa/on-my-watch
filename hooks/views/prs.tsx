@@ -1,7 +1,7 @@
 // The Pull requests pane: the pull requests of the span, grouped by whom they wait on. A function of the kit and plain data.
 import type { Kit } from '../kit'
 import type { PullRequest, Result, Tone } from '../../types'
-import { ROLE_OF, plural, refreshed, when } from './format'
+import { ROLE_OF, plural, refreshed } from './format'
 import { PAGE, pager, pausedNote, refreshLine } from './shared'
 
 // A pull request's state as GitHub gives it: Closed is closed without merging.
@@ -130,53 +130,29 @@ export function PrsView(k: Kit, p: PrsProps) {
         </Box>
       ),
     ]
-    return (
-      <Box key={key} flexDirection="column">
-        <Box flexDirection="row" columnGap={1} alignItems="flex-start">
-          {fresh && k.Icon({ id: `new:${key}`, name: 'spark', alt: pr.draft ? 'new draft' : 'new', role: pr.draft ? 'muted' : 'accent' })}
-          <Box key={`title:${key}`} flexGrow={1} flexShrink={1} minWidth={0}>
-            {k.Vendor({
-              id: `vendor:${key}`, vendor: 'github', code: `#${pr.number}`, title: pr.title,
-              // Open ones say who they wait on; merged and closed ones say that.
-              state: open ? undefined : pr.state === 'MERGED' ? 'merged' : 'closed',
-              onOpen: () => p.on.open(pr.url),
-            })}
-          </Box>
-          {!narrow && chip}
-        </Box>
-        <Box flexDirection="row" columnGap={1} alignItems="center" paddingLeft={3}>
-          <Box flexDirection="row" flexWrap="wrap" columnGap={1} flexGrow={1} flexShrink={1} minWidth={0}>
-            {!grouped && <Text dimColor>{pr.repo.split('/').pop()}</Text>}
-            {who && (k.can.draw ? <k.Link href={profile} label={who} /> : <Text>{who}</Text>)}
-            {pr.files != null && (
-              <Box flexDirection="row" columnGap={1}>
-                <Text dimColor>{plural(pr.files, 'file')}</Text>
-                <Text color={color.success}>{`+${pr.additions ?? 0}`}</Text>
-                <Text color={color.danger}>{`−${pr.deletions ?? 0}`}</Text>
-              </Box>
-            )}
-            {open
-              // Idle a week or more: the review has stalled.
-              ? <Text color={idleDays >= STALE_DAYS ? color.warning : undefined} dimColor={idleDays < STALE_DAYS}>{`idle ${age(pr.updatedAt)}`}</Text>
-              : <Text dimColor>{age(moved(pr))}</Text>}
-            {(pr.threads ?? 0) > 0 && (
-              <Box flexDirection="row" columnGap={1}>
-                {k.Icon({ id: `threads:${key}`, name: 'comment', alt: 'open threads', glyph: '' })}
-                <Text dimColor>{k.can.draw ? String(pr.threads) : plural(pr.threads!, 'open thread')}</Text>
-              </Box>
-            )}
-          </Box>
-          {!narrow && checks}
-        </Box>
-        {/* Narrow: who it waits on, CI and reviewers get a line of their own, so the title keeps the width. */}
-        {narrow && (
-          <Box flexDirection="row" flexWrap="wrap" columnGap={1} alignItems="center" justifyContent="space-between" paddingLeft={3}>
-            {chip}
-            <Box flexDirection="row" flexWrap="wrap" columnGap={1} alignItems="center">{checks}</Box>
-          </Box>
-        )}
+    // The facts under the title in one flowing line; the chip of whose move it is, with CI and reviewers, ends the row.
+    const facts = (
+      <Box key={`facts:${key}`} flexDirection="row" flexWrap="wrap" columnGap={1} alignItems="center">
+        {fresh && k.Tag({ id: `new:${key}`, text: pr.draft ? 'new draft' : 'new', tone: pr.draft ? 'muted' : 'info', emphasis: 'plain' })}
+        {!grouped && <Text dimColor>{pr.repo.split('/').pop()}</Text>}
+        {who && (k.can.draw ? <k.Link href={profile} label={who} /> : <Text>{who}</Text>)}
+        {pr.files != null && <Text dimColor>{plural(pr.files, 'file')}</Text>}
+        {pr.files != null && <Text color={color.success}>{`+${pr.additions ?? 0}`}</Text>}
+        {pr.files != null && <Text color={color.danger}>{`−${pr.deletions ?? 0}`}</Text>}
+        {open
+          // Idle a week or more: the review has stalled.
+          ? <Text color={idleDays >= STALE_DAYS ? color.warning : undefined} dimColor={idleDays < STALE_DAYS}>{`idle ${age(pr.updatedAt)}`}</Text>
+          : <Text dimColor>{`${pr.state === 'MERGED' ? 'merged' : 'closed'} ${age(moved(pr))} ago`}</Text>}
+        {(pr.threads ?? 0) > 0 && <>{k.Icon({ id: `threads:${key}`, name: 'comment', alt: 'open threads', glyph: '' })}<Text dimColor>{k.can.draw ? String(pr.threads) : plural(pr.threads!, 'open thread')}</Text></>}
+        {chip}
       </Box>
     )
+    return k.TreeRow({
+      id: key, name: pr.title, depth: 0, selected: false, compact: true, reserve: { chevron: false, meta: false },
+      ref: { text: `#${pr.number}`, role: 'info', href: pr.url, onOpen: p.on.open }, refWidth: 4,
+      detail: facts, detailPlacement: 'below', detailAlign: 'start',
+      reveal: { pinned: true, slots: 2, children: <Box key={`checks:${key}`} flexDirection="row" flexWrap="wrap" columnGap={1} alignItems="center">{checks}</Box> },
+    })
   }
   // A name with how many it holds.
   const band = (key: string, name: string, count: number) => (
@@ -189,11 +165,21 @@ export function PrsView(k: Kit, p: PrsProps) {
     ? [...new Set(list.map(pr => pr.repo))].map(repo => [repo, list.filter(pr => pr.repo === repo)] as const)
     : [['', list] as const])
     .filter(([, l]) => l.length > 0)
-    .map(([repo, l]) => k.Section({
-      id: grouped ? `repo:${repo}` : 'all', title: grouped ? repo.split('/').pop()! : 'Pull requests',
-      trailing: grouped ? k.Tag({ id: `repo:${repo}:count`, text: String(prGroups.groups.find(([x]) => x === repo)?.[1].length ?? l.length), tone: 'muted', emphasis: 'count' }) : undefined,
-      children: <Box key={`rows:${repo}`} flexDirection="column" rowGap={1}>{l.map(row)}</Box>,
-    }))
+    .map(([repo, l]) => (
+      <Box key={`group:${repo || 'all'}`} flexDirection="column">
+        {grouped && (
+          <Box key={`band:${repo}`} flexDirection="column" backgroundColor={color.panel}>
+            <Box key={`band-top:${repo}`} height={0.25} flexShrink={0} />
+            <Box key={`band-pad:${repo}`} paddingX={1} flexDirection="row" columnGap={1} alignItems="center">
+              <Text bold wrap="truncate-end">{repo.split('/').pop()}</Text>
+              {k.Tag({ id: `repo:${repo}:count`, text: String(prGroups.groups.find(([x]) => x === repo)?.[1].length ?? l.length), tone: 'muted', emphasis: 'count' })}
+            </Box>
+            <Box key={`band-bottom:${repo}`} height={0.25} flexShrink={0} />
+          </Box>
+        )}
+        <Box key={`rows:${repo}`} flexDirection="column" paddingX={1} rowGap={0.5}>{l.map(row)}</Box>
+      </Box>
+    ))
   const shown = cards.flatMap(([, list]) => list)
   // Open ones split by whether they need you; merged and closed ones need nobody.
   const sections = state === 'open'
@@ -210,7 +196,7 @@ export function PrsView(k: Kit, p: PrsProps) {
             ? [
               <Text key="count" bold>{`${prGroups.shown} ${state}`}</Text>,
               <Box key="span" flexShrink={0}>{k.Switcher({ id: 'span', options: SPANS, value: chosen, onChange: p.on.span })}</Box>,
-              <Text key="when" dimColor>{narrow ? when(r.prsCheckedAt) : refreshed(r.prsCheckedAt)}</Text>,
+              !narrow && <Text key="when" dimColor>{refreshed(r.prsCheckedAt)}</Text>,
             ]
             : <Text dimColor>not checked yet</Text>}
         </Box>
@@ -231,7 +217,7 @@ export function PrsView(k: Kit, p: PrsProps) {
       </Box>
       {(r?.prErrors ?? []).map(err => <Text key={`error:${err}`} dimColor wrap="truncate-end">{err}</Text>)}
       {sections.filter(([, , list]) => list.length > 0).map(([key, title, list]) => (
-        <Box key={`section:${key}`} flexDirection="column" rowGap={1}>
+        <Box key={`section:${key}`} flexDirection="column" rowGap={0.5}>
           {title && band(`head:${key}`, title, list.length)}
           {cardsOf(list)}
         </Box>
