@@ -59,12 +59,20 @@ export function desktopPlot(k: Surface, p: Plot) {
       <k.Box key={`tick:${p.id}:${i}`} width={LABEL_COLS} justifyContent="flex-end"><k.Text {...type.caption} color={color[t.role ?? 'muted']}>{t.text}</k.Text></k.Box>
     )]
   })
-  const left = p.xlabels.filter(x => x.end === 'left')
-  const right = p.xlabels.filter(x => x.end === 'right')
-  const mid = p.xlabels.filter(x => x.at !== undefined)
-  const labelsAt = (items: XLabel[], anchor: Record<string, unknown>) => items.map(x => (
-    <k.Box key={`x:${p.id}:${x.text}`} position="absolute" {...anchor}><k.Text {...type.caption} color={color[x.role ?? 'muted']}>{x.text}</k.Text></k.Box>
-  ))
+  const GLYPH = 6.5
+  const X0 = (LABEL_COLS + 1) * 8
+  const total = cols * 8
+  const room = (x: XLabel) => x.text.length * GLYPH
+  const range = (x: XLabel): [number, number] => x.end === 'left' ? [X0, X0 + room(x)] : x.end === 'right' ? [total - room(x), total] : [X0 + x.at! * PITCH - room(x) / 2, X0 + x.at! * PITCH + room(x) / 2]
+  const ends = p.xlabels.filter(x => x.end)
+  const clash = (x: XLabel) => ends.some(e => range(x)[0] < range(e)[1] + 4 && range(e)[0] < range(x)[1] + 4)
+  const stacked = p.xlabels.filter(x => x.at !== undefined && clash(x))
+  const first = p.xlabels.filter(x => !stacked.includes(x))
+  const place = (x: XLabel) => {
+    const [from] = range(x)
+    const at = x.end === 'right' ? { right: 0 } : { left: Math.max(LABEL_COLS + 1, Math.min(from, total - room(x)) / 8) }
+    return <k.Box key={`x:${p.id}:${x.text}`} position="absolute" {...at}><k.Text {...type.caption} color={color[x.role ?? 'muted']}>{x.text}</k.Text></k.Box>
+  }
   return (
     <k.Box key={`plot:${p.id}`} flexDirection="column" width={cols} flexShrink={0}>
       <k.Box flexDirection="row" justifyContent="space-between">
@@ -75,15 +83,8 @@ export function desktopPlot(k: Surface, p: Plot) {
         <k.Box flexDirection="column" width={LABEL_COLS} flexShrink={0}>{spacer(k, `${p.id}:tick-top`, 1, 9)}{ticks}</k.Box>
         <k.Box flexDirection="column" flexShrink={0}>{spacer(k, `${p.id}:plot-top`, 1, 9)}{Shape(k, { id: `plot:${p.id}`, width, height: PLOT_H, alt: p.alt, markup })}</k.Box>
       </k.Box>
-      <k.Box position="relative" height={1}>
-        {labelsAt(left, { left: LABEL_COLS + 1 })}
-        {labelsAt(right, { right: 0 })}
-        {mid.map(x => (
-          <k.Box key={`x:${p.id}:${x.text}`} position="absolute" left={LABEL_COLS + 1 + (x.at! * PITCH) / 8 - 3} width={6} justifyContent="center">
-            <k.Text {...type.caption} color={color[x.role ?? 'muted']}>{x.text}</k.Text>
-          </k.Box>
-        ))}
-      </k.Box>
+      <k.Box key={`xrow:${p.id}`} position="relative" height={1}>{first.map(place)}</k.Box>
+      {stacked.length > 0 && <k.Box key={`xrow2:${p.id}`} position="relative" height={1}>{stacked.map(place)}</k.Box>}
     </k.Box>
   )
 }
@@ -112,17 +113,23 @@ export function terminalPlot(k: Surface, p: Plot, pairing: 'max' | 'sum') {
   const lead = (text: string, role: ColorRole | undefined, glyph: string) => (
     <k.Text key={`g:${glyph}`} color={role ? color[role] : undefined} dimColor={!role}>{text.padStart(gutter)}{glyph}</k.Text>
   )
-  const placed = p.xlabels.map(x => ({
-    ...x,
-    start: Math.max(0, x.end === 'left' ? 0 : x.end === 'right' ? span - x.text.length : Math.floor(x.at! / 2) - Math.floor(x.text.length / 2)),
-  })).sort((a, b) => a.start - b.start)
-  const xline: any[] = []
-  let used = 0
-  for (const l of placed) {
-    if (l.start < used) continue
-    xline.push(<k.Text key={`xg:${l.text}`}>{' '.repeat(l.start - used)}</k.Text>, <k.Text key={`xl:${l.text}`} color={l.role ? color[l.role] : undefined} dimColor={!l.role}>{l.text}</k.Text>)
-    used = l.start + l.text.length
+  const startOf = (x: XLabel) => Math.max(0, x.end === 'left' ? 0 : x.end === 'right' ? span - x.text.length : Math.min(span - x.text.length, Math.floor(x.at! / 2) - Math.floor(x.text.length / 2)))
+  const endLabels = p.xlabels.filter(x => x.end)
+  const clash = (x: XLabel) => endLabels.some(e => startOf(x) < startOf(e) + e.text.length + 1 && startOf(e) < startOf(x) + x.text.length + 1)
+  const stackedLabels = p.xlabels.filter(x => x.at !== undefined && clash(x))
+  const line = (items: XLabel[]) => {
+    const out: any[] = []
+    let used = 0
+    for (const l of [...items].sort((a, b) => startOf(a) - startOf(b))) {
+      const start = startOf(l)
+      if (start < used) continue
+      out.push(<k.Text key={`xg:${l.text}`}>{' '.repeat(start - used)}</k.Text>, <k.Text key={`xl:${l.text}`} color={l.role ? color[l.role] : undefined} dimColor={!l.role}>{l.text}</k.Text>)
+      used = start + l.text.length
+    }
+    return out
   }
+  const xline = line(p.xlabels.filter(x => !stackedLabels.includes(x)))
+  const xline2 = line(stackedLabels)
   return (
     <k.Box key={`plot:${p.id}`} flexDirection="column" flexShrink={0} width={Math.max(gutter + 1 + span, headerCols(p, 8))}>
       <k.Box flexDirection="row" justifyContent="space-between">
@@ -133,6 +140,45 @@ export function terminalPlot(k: Surface, p: Plot, pairing: 'max' | 'sum') {
       <k.Text key={`r1:${p.id}`}>{lead('', undefined, '│')}{row(1)}</k.Text>
       <k.Text key={`ax:${p.id}`} dimColor>{(zeroTick?.text ?? '0').padStart(gutter)}└{'─'.repeat(span)}</k.Text>
       <k.Text key={`xl:${p.id}`}>{' '.repeat(gutter + 1)}{xline}</k.Text>
+      {xline2.length > 0 && <k.Text key={`xl2:${p.id}`}>{' '.repeat(gutter + 1)}{xline2}</k.Text>}
+    </k.Box>
+  )
+}
+
+export type Strip = { id: string; title: string; readout?: string; readoutRole?: ColorRole; markup: string; height: number; buckets: number; xlabels: XLabel[]; alt: string }
+
+export function desktopStrip(k: Surface, p: Strip) {
+  const { color, type } = k.tokens
+  const width = p.buckets * PITCH
+  const cols = Math.max(LABEL_COLS + 1 + p.buckets / 2, Math.ceil(((p.title.length + (p.readout?.length ?? 0) + 2) * 7) / 8))
+  const at = (x: XLabel) => (x.end === 'right' ? { right: 0 } : x.end === 'left' ? { left: LABEL_COLS + 1 } : { left: LABEL_COLS + 1 + (x.at! * PITCH) / 8 - (x.text.length * 6.5) / 16 })
+  return (
+    <k.Box key={`strip:${p.id}`} flexDirection="column" width={cols} flexShrink={0}>
+      <k.Box flexDirection="row" justifyContent="space-between">
+        <k.Text {...type.caption} color={color.text}>{p.title}</k.Text>
+        {p.readout && <k.Text {...type.caption} color={color[p.readoutRole ?? 'muted']}>{p.readout}</k.Text>}
+      </k.Box>
+      <k.Box flexDirection="row" columnGap={1}>
+        <k.Box width={LABEL_COLS} flexShrink={0} />
+        {Shape(k, { id: `strip:${p.id}`, width, height: p.height, alt: p.alt, markup: p.markup })}
+      </k.Box>
+      <k.Box key={`xrow:${p.id}`} position="relative" height={1}>
+        {p.xlabels.map(x => <k.Box key={`x:${p.id}:${x.text}`} position="absolute" {...at(x)}><k.Text {...type.caption} color={color[x.role ?? 'muted']}>{x.text}</k.Text></k.Box>)}
+      </k.Box>
+    </k.Box>
+  )
+}
+
+export function terminalStrip(k: Surface, p: Strip, cells: any[], axis: string) {
+  const { color } = k.tokens
+  return (
+    <k.Box key={`strip:${p.id}`} flexDirection="column" flexShrink={0} width={Math.max(5 + p.buckets / 2, p.title.length + (p.readout?.length ?? 0) + 2)}>
+      <k.Box flexDirection="row" justifyContent="space-between">
+        <k.Text color={color.text}>{p.title}</k.Text>
+        {p.readout && <k.Text color={color[p.readoutRole ?? 'muted']}>{p.readout}</k.Text>}
+      </k.Box>
+      <k.Text key={`cells:${p.id}`}>{'     '}{cells}</k.Text>
+      <k.Text key={`axis:${p.id}`} dimColor>{axis}</k.Text>
     </k.Box>
   )
 }
