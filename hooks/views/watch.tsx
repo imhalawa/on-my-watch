@@ -82,14 +82,12 @@ export function queryRow(k: Kit, card: string, p: Problem, look: { narrow: boole
     <k.Box key={`trend:${key}`} width={flowing ? undefined : look.wide ? TREND_CELLS : MEDIUM_TREND_CELLS} flexShrink={0} flexDirection="row" alignItems="center">
       {t?.isNew && !look.allNew && k.Tag({ id: `new:${key}`, text: 'new', tone: 'muted', emphasis: 'plain' })}
       {/* On a panel and 24px tall, so a small rise still reads against the threshold line. */}
-      {charted(p) && <k.Box key={`chart:${key}`} flexShrink={0} backgroundColor={color.panel}>{k.Sparkline({
-        id: `spark:${key}`, values: fromStart(t!.values), role: p.threshold == null ? 'text' : 'success',
-        threshold: p.threshold ?? undefined,
-        // The same scale in every chart, so the line sits at the same height and runs compare.
-        domain: p.threshold == null ? undefined : [0, Math.max(p.threshold * 1.5, ...t!.values)],
-        // Normal under 80% of the line, a warning from there, an error past it: the colour says how close the run got.
-        zones: p.threshold == null ? undefined : [{ from: p.threshold * WARN_AT, role: 'warning' }, { from: p.threshold, role: 'danger' }],
-        alt: `${p.label} over the last ${plural(t!.values.length, 'run')}`, width: flowing ? CHART_SMALL : look.wide ? 200 : 72, height: 24,
+      {charted(p) && <k.Box key={`chart:${key}`} flexShrink={0} backgroundColor={color.panel}>{k.Bars({
+        id: `bars:${key}`, values: fromStart(t!.values).filter((v): v is number => v != null),
+        // The same scale in every chart, so a bar sits at the same height and runs compare; the bars at or past the line are red.
+        limit: p.threshold ?? undefined,
+        domain: p.threshold == null ? undefined : [0, Math.max(p.threshold * 1.5, ...t!.values.map(v => v ?? 0))],
+        alt: `${p.label} over the last ${plural(t!.values.length, 'run')}`, cols: flowing ? 6 : look.wide ? 25 : 9, rows: k.can.draw ? 24 / 18 : 1,
       })}</k.Box>}
     </k.Box>
   )
