@@ -4,7 +4,8 @@ import type { Register } from 'claude-code'
 import { makeKit, type ColorRole, type Kit, type Tone } from './kit'
 import type { Part, Problem, PullRequest, Result } from '../types'
 import { RANKS, ROLE_OF, charted, day, entryKey, fromStart, nameOf, plural, priorityIcon, rankName, refreshed, short, sinceText, time, toneOfRank, when } from './views/format'
-import { dismiss, pausedNote, pickMenu, refreshLine } from './views/shared'
+import { dismiss, pager, pausedNote, pickMenu, refreshLine } from './views/shared'
+import { HistoryView } from './views/history'
 import { VIEW_TOKENS } from './views/tokens'
 import { WatchView } from './views/watch'
 
@@ -944,35 +945,7 @@ export const register: Register = on => {
       const pages = Math.max(1, Math.ceil(all.length / PAGE))
       const page = Math.min(await read($, historyPage), pages)
       const past = all.slice((page - 1) * PAGE, page * PAGE)
-      return (
-        <Box flexDirection="column">
-          <Box flexDirection="row" justifyContent="space-between"><Text bold>History</Text>{back}</Box>
-          {past.length === 0 && <Text dimColor>No runs yet.</Text>}
-          {/* Grouped by day; each run: when, the window it checked, then what it found. */}
-          {past.map((run, i) => (
-            <Box key={`run:${run.id}`} flexDirection="column">
-              {(i === 0 || day(run.checkedAt) !== day(past[i - 1]!.checkedAt)) && <Box key={`day:${day(run.checkedAt)}`} marginTop={1}><Text bold dimColor>{day(run.checkedAt)}</Text></Box>}
-              {k.TreeRow({
-                id: `run:${run.id}`, name: `${time(run.checkedAt)}${run.span ? ` ${window(run.span)}` : ''}`, depth: 0, selected: false,
-                onSelect: () => openRun($, run.id),
-                counts: run.status === 'failed'
-                  ? [{ icon: 'fail', role: 'danger', text: 'check failed' }]
-                  : !run.problems
-                    ? [{ icon: 'check', role: 'success', text: 'all clear' }]
-                    // How many services each priority had failing; the words go to screen readers.
-                    : RANKS.flatMap(rank => {
-                      const n = (run.labels ?? []).filter(l => l.priority === rank).reduce((sum, l) => sum + l.count, 0)
-                      const name = rankName(rank)
-                      return n > 0 ? [{ icon: priorityIcon(rank), role: ROLE_OF[toneOfRank(rank)], text: String(n), alt: plural(n, `${name} service`), glyph: name }] : []
-                    }),
-                // What went wrong, as the checker kept it: the fix it needs and what pup or gh said.
-                detail: run.status === 'failed' && run.reason ? <Text dimColor wrap="truncate-end">{run.reason}</Text> : undefined,
-              })}
-            </Box>
-          ))}
-          {pager(k, 'history-page', page, pages, n => update($, historyPage, () => n))}
-        </Box>
-      )
+      return HistoryView(k, { runs: past, page, pages, columns: (e.props as { bodyColumns?: number }).bodyColumns, on: { select: id => openRun($, id), page: n => update($, historyPage, () => n), back: () => update($, watchView, () => 'latest') } })
     }
 
     const stored = view === 'archived' ? ((await read($, archived)) ?? latestRun) : latestRun
@@ -1212,17 +1185,3 @@ const priorityTag = (k: Kit, id: string, rank: number | null | undefined, name: 
 
 const muteControl = (k: Kit, $: any, quiet: boolean) => k.Action({ id: 'mute', label: quiet ? 'Unmute all' : 'Mute all', icon: quiet ? 'bell-off' : 'bell', letter: 'mute', onPress: () => toggleMute($) })
 
-// Page numbers under a long list: ‹ 1 2 3 … 10 ›, the page shown as the main button. Nothing for one page.
-function pager(k: Kit, key: string, page: number, pages: number, go: (n: number) => unknown) {
-  if (pages <= 1) return null
-  const shown = pages <= 7 ? Array.from({ length: pages }, (_, i) => i + 1)
-    : [...new Set([1, page - 1, page, page + 1, pages].filter(n => n >= 1 && n <= pages))].sort((a, b) => a - b)
-  const items: unknown[] = []
-  if (page > 1) items.push(k.Action({ id: `${key}-prev`, label: '‹', onPress: () => go(page - 1) }))
-  shown.forEach((n, i) => {
-    if (i > 0 && n - shown[i - 1]! > 1) items.push(<k.Text key={`${key}-gap:${n}`} dimColor>…</k.Text>)
-    items.push(k.Action({ id: `${key}:${n}`, label: String(n), primary: n === page, onPress: () => go(n) }))
-  })
-  if (page < pages) items.push(k.Action({ id: `${key}-next`, label: '›', onPress: () => go(page + 1) }))
-  return <k.Box key={`${key}-pager`} flexDirection="row" columnGap={1} alignItems="center">{items}</k.Box>
-}
