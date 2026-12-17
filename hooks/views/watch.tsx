@@ -52,7 +52,7 @@ const CHART_SMALL = 48
 const TIGHT_COLUMNS = 32
 const TREND_CELLS = 13
 const SINCE_CELLS = 11
-const MEDIUM_TREND_CELLS = 10
+const MEDIUM_TREND_CELLS = 12
 const MEDIUM_SINCE_CELLS = 10
 
 // Space between two blocks, a Box height since the host rounds fractional padding down: half a line, 9px to 10px.
@@ -86,7 +86,7 @@ export function queryRow(k: Kit, card: string, p: Problem, look: { narrow: boole
         domain: p.threshold == null ? undefined : [0, Math.max(p.threshold * 1.5, ...t!.values)],
         // Normal under 80% of the line, a warning from there, an error past it: the colour says how close the run got.
         zones: p.threshold == null ? undefined : [{ from: p.threshold * WARN_AT, role: 'warning' }, { from: p.threshold, role: 'danger' }],
-        alt: `${p.label} over the last ${plural(t!.values.length, 'run')}`, width: flowing ? CHART_SMALL : look.wide ? 96 : 72, height: 24,
+        alt: `${p.label} over the last ${plural(t!.values.length, 'run')}`, width: flowing ? CHART_SMALL : look.wide ? 96 : 88, height: 24,
       })}</k.Box>}
     </k.Box>
   )
@@ -131,6 +131,7 @@ export function queryRow(k: Kit, card: string, p: Problem, look: { narrow: boole
     detailAlign: 'start', reserve: { chevron: false, meta: false },
     refWidth: look.tight ? 3 : look.narrow ? 4 : 5, refEmphasis: 'strong',
     // In a side pane the buttons end the detail line instead: beside the name they would wrap it.
+    // In a side pane the buttons go on the chart's line: beside the name they would push it under its count.
     reveal: look.tight ? undefined : { pinned: true, slots: 2, children: actions },
   })
 }
