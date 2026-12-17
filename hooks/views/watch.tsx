@@ -52,7 +52,7 @@ const WARN_AT = 0.8
 const CHART_SMALL = 48
 const TIGHT_COLUMNS = 32
 // Cells a row's detail loses to the card's padding and the type icon beside it.
-const DETAIL_INSET = 4
+const DETAIL_INSET = 3.5
 const TREND_CELLS = 13
 const SINCE_CELLS = 11
 const MEDIUM_TREND_CELLS = 10
