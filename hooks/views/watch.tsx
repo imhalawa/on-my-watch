@@ -78,7 +78,7 @@ export function queryRow(k: Kit, card: string, p: Problem, look: { narrow: boole
   const since = sinceText(p) === look.same?.since ? '' : sinceText(p)
   // The environment first, in a column of its own width, so it lines up down every card.
   const bars = <k.Box key={`level:${key}`} flexShrink={0}>{level(k, `level:${key}`, p.priority, `${nameOf(p)} priority`)}</k.Box>
-  const envCell = <k.Box key={`env:${key}`} width={flowing ? undefined : look.fit?.env ?? (look.wide ? ENV_CELLS : MEDIUM_ENV_CELLS)} flexShrink={flowing ? 1 : 0} minWidth={0}><k.Text dimColor wrap="truncate-end">{p.env}</k.Text></k.Box>
+  const envCell = <k.Box key={`env:${key}`} width={flowing ? undefined : look.fit?.env ?? (look.wide ? ENV_CELLS : MEDIUM_ENV_CELLS)} flexShrink={flowing ? 1 : 0} minWidth={0}><k.Text {...k.tokens.type.caption} dimColor wrap="truncate-end">{p.env}</k.Text></k.Box>
   // The mark Veneer offers for the kind of query: a gauge for a current value, the zoned sparkline for a series of counts.
   const mark = p.threshold == null ? null : p.source === 'metrics' && p.raw != null
     ? k.Gauge({ id: `gauge:${key}`, value: p.raw, limit: p.threshold, alt: `${p.label} is ${p.raw}, limit ${p.threshold}` })
@@ -95,9 +95,9 @@ export function queryRow(k: Kit, card: string, p: Problem, look: { narrow: boole
     </k.Box>
   )
   // The dashed line in the chart is the threshold; its words sit right after it.
-  const over = <k.Box key={`alert:${key}`} flexShrink={look.tight ? 1 : 0} minWidth={0}><k.Text dimColor wrap="truncate-end">{p.alert === look.same?.alert ? '' : p.alert}</k.Text></k.Box>
-  const sinceSlot = <k.Box key={`since-slot:${key}`} width={flowing ? undefined : look.wide ? SINCE_CELLS : MEDIUM_SINCE_CELLS} flexShrink={look.tight ? 1 : 0}>{since && <k.Text key={`since:${key}`} dimColor wrap="truncate-end">{since}</k.Text>}</k.Box>
-  const arrow = moved && <k.Text key={`moved:${key}`} color={moved[1]}>{moved[0]}</k.Text>
+  const over = <k.Box key={`alert:${key}`} flexShrink={look.tight ? 1 : 0} minWidth={0}><k.Text {...k.tokens.type.caption} dimColor wrap="truncate-end">{p.alert === look.same?.alert ? '' : p.alert}</k.Text></k.Box>
+  const sinceSlot = <k.Box key={`since-slot:${key}`} width={flowing ? undefined : look.wide ? SINCE_CELLS : MEDIUM_SINCE_CELLS} flexShrink={look.tight ? 1 : 0}>{since && <k.Text key={`since:${key}`} {...k.tokens.type.caption} dimColor wrap="truncate-end">{since}</k.Text>}</k.Box>
+  const arrow = moved && <k.Text key={`moved:${key}`} {...k.tokens.type.caption} color={moved[1]}>{moved[0]}</k.Text>
   const bell = p.notify === false
     ? k.Icon({ id: `quiet:${key}`, name: 'bell-off', alt: 'notifications off in the config', glyph: 'quiet', layout: { paddingX: 'xs' } })
     : k.IconButton({ id: `bell:${entryKey(p)}`, icon: look.off ? 'bell-off' : 'bell', role: look.off ? 'muted' : 'success', alt: look.off ? 'notifications off' : 'notifications on', onPress: () => on.toggle(p) })
@@ -197,7 +197,7 @@ export function WatchView(k: Kit, p: WatchProps) {
   cards.sort((a, b) => rank(a[0]!) - rank(b[0]!) || a[0]!.name.localeCompare(b[0]!.name))
 
   return (
-    <Box flexDirection="column" position="relative">
+    <Box flexDirection="column">
       {r.setup?.filter(s => s.tool === 'pup').map(s => (
         <Box key={`setup:${s.tool}`} flexDirection="row" flexWrap="wrap" columnGap={2} alignItems="center">
           {k.Notice({ id: `setup:${s.tool}`, tone: 'warning', text: s.fix })}
@@ -208,8 +208,8 @@ export function WatchView(k: Kit, p: WatchProps) {
         ? (
           <Box key="archived" flexDirection="row" justifyContent="space-between" columnGap={1}>
             <Box flexDirection="row" columnGap={1}>
-              <Text dimColor>{`Run ${r.checkedAt ? time(r.checkedAt) : ''}`}</Text>
-              {r.span && <Text dimColor>{spanText(r.span)}</Text>}
+              <Text {...k.tokens.type.caption} dimColor>{`Run ${r.checkedAt ? time(r.checkedAt) : ''}`}</Text>
+              {r.span && <Text {...k.tokens.type.caption} dimColor>{spanText(r.span)}</Text>}
             </Box>
             {back}
           </Box>
@@ -221,7 +221,7 @@ export function WatchView(k: Kit, p: WatchProps) {
               <Box flexDirection="row" flexShrink={1} minWidth={0} columnGap={1} rowGap={1} alignItems="center" flexWrap={narrow ? 'wrap' : 'nowrap'}>
                 <Box key="status" flexShrink={0}>
                 {!r.checkedAt
-                  ? <Text dimColor>not checked yet</Text>
+                  ? <Text {...k.tokens.type.caption} dimColor>not checked yet</Text>
                   : r.status === 'failed'
                     ? k.Tag({ id: 'failed', text: 'check failed', tone: 'danger', emphasis: 'plain' })
                     : r.problems.some(q => (q.priority ?? 9) <= 2)
@@ -231,18 +231,18 @@ export function WatchView(k: Kit, p: WatchProps) {
                           .filter(([, n]) => n > 0)
                           .map(([rk, n]) => (
                             <Box key={`count:${rk}`} flexDirection="row" columnGap={1} alignItems="center">
-                              {serviceCount(k, rk, n)}<Text bold color={k.tokens.color[ROLE_OF[toneOfRank(rk)]]}>{String(n)}</Text>
+                              {serviceCount(k, rk, n)}<Text {...k.tokens.type.caption} bold color={k.tokens.color[ROLE_OF[toneOfRank(rk)]]}>{String(n)}</Text>
                             </Box>
                           ))}
                       </Box>
-                      : <Text dimColor>{r.problems.length ? 'Nothing urgent' : 'Checked'}</Text>}
+                      : <Text {...k.tokens.type.caption} dimColor>{r.problems.length ? 'Nothing urgent' : 'Checked'}</Text>}
                 </Box>
                 {picker('window', 'window', p.windows, p.window)}
-                {r.checkedAt && wide && <Text key="checked" dimColor>{refreshed(r.checkedAt)}</Text>}
+                {r.checkedAt && wide && <Text key="checked" {...k.tokens.type.caption} dimColor>{refreshed(r.checkedAt)}</Text>}
               </Box>
               <Box flexDirection="row" columnGap={1} alignItems="center" flexShrink={0} flexGrow={1} justifyContent={wide ? 'flex-end' : 'space-between'}>
                 {/* In a side pane the time shares the line the two icons are on, instead of taking one of its own. */}
-                {r.checkedAt && !wide && <Text key="checked" dimColor>{refreshed(r.checkedAt)}</Text>}
+                {r.checkedAt && !wide && <Text key="checked" {...k.tokens.type.caption} dimColor>{refreshed(r.checkedAt)}</Text>}
                 <Box key="header-actions" flexDirection="row" columnGap={1} alignItems="center">
                   {pausedNote(k, p.pausedAt)}
                   {k.Action({ id: 'history', label: 'History', icon: 'history', role: 'info', letter: 'history', onPress: on.history })}
@@ -261,7 +261,7 @@ export function WatchView(k: Kit, p: WatchProps) {
           </Box>
         )}
 
-      {sameNote && <>{gap(k, 'same-above')}<Box key="same" paddingX={1}><Text dimColor wrap="truncate-end">{sameNote}</Text></Box></>}
+      {sameNote && <>{gap(k, 'same-above')}<Box key="same" paddingX={1}><Text {...k.tokens.type.caption} dimColor wrap="truncate-end">{sameNote}</Text></Box></>}
       {gap(k, 'cards')}
       {/* Nothing crossed a line: say so in the middle of where the cards would be. */}
       {r.checkedAt && r.status !== 'failed' && cards.length === 0 && k.Notice({ id: 'clear', tone: 'success', title: 'All clear', text: 'No query crossed its alert line' })}
@@ -274,7 +274,7 @@ export function WatchView(k: Kit, p: WatchProps) {
             {i > 0 && gap(k, `above:${id}`)}
             <Box key={`band:${id}`} flexDirection="column" backgroundColor={color.panel}>
               <Box key={`band-top:${id}`} height={0.25} flexShrink={0} />
-              <Box key={`title-pad:${id}`} paddingX={1}><Text key={`title:${id}`} bold>{first.name}</Text></Box>
+              <Box key={`title-pad:${id}`} paddingX={1}><Text key={`title:${id}`} {...k.tokens.type.caption} bold>{first.name}</Text></Box>
               <Box key={`band-bottom:${id}`} height={0.25} flexShrink={0} />
             </Box>
             <Box key={`inner:${id}`} flexDirection="column" paddingX={1}>
@@ -282,7 +282,7 @@ export function WatchView(k: Kit, p: WatchProps) {
               {[...new Set(list.map(q => q.service ?? ''))].map((service, _at, services) => (
                 <Box key={`svc:${id}:${service}`} flexDirection="column">
                   {gap(k, `svc-gap:${id}:${service}`)}
-                  {service && services.length > 1 && <Text key={`svc-name:${id}:${service}`} dimColor wrap="truncate-end">{service}</Text>}
+                  {service && services.length > 1 && <Text key={`svc-name:${id}:${service}`} {...k.tokens.type.caption} dimColor wrap="truncate-end">{service}</Text>}
                   {list.filter(q => (q.service ?? '') === service).map((q, at) => (
                     <Box key={`slot:${id}:${service}:${q.label}@${q.env}`} flexDirection="column">
                       {gap(k, `row-gap:${id}:${service}:${q.label}@${q.env}`)}
@@ -297,7 +297,7 @@ export function WatchView(k: Kit, p: WatchProps) {
         )
       })}
 
-      {r.errors.map(err => <Text key={`error:${err}`} dimColor wrap="truncate-end">{err}</Text>)}
+      {r.errors.map(err => <Text key={`error:${err}`} {...k.tokens.type.caption} dimColor wrap="truncate-end">{err}</Text>)}
     </Box>
   )
 }

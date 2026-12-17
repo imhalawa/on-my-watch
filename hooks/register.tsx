@@ -236,7 +236,7 @@ async function configView($: any, k: Kit, narrow = false) {
   const section = (key: string, icon: string, title: string, trailing: unknown, ...body: unknown[]) =>
     k.Section({ id: `card:${key}`, title, icon, trailing, children: <Box key={`body:${key}`} flexDirection="column" rowGap={1}>{body}</Box> })
   // A group's name inside a form, dim, above the fields it heads.
-  const group = (key: string, text: string) => <Box key={`group:${key}`} marginTop={1}><Text dimColor>{text}</Text></Box>
+  const group = (key: string, text: string) => <Box key={`group:${key}`} marginTop={1}><Text {...k.tokens.type.caption} dimColor>{text}</Text></Box>
   // A labelled line: every label takes the same width, so the fields after them line up.
   const row = (key: string, label: string, hint: string | undefined, ...control: unknown[]) =>
     k.Field({
@@ -273,16 +273,16 @@ async function configView($: any, k: Kit, narrow = false) {
         <Box flexDirection="row" columnGap={2} alignItems="center" flexWrap="wrap">
           {picker(`cron:${entry}`, entry ? undefined : 'cron', [...extra, ...EVERY, CUSTOM], built ? built.every : CUSTOM.value, pickEvery)}
           {built && !daily && !built.allDay && [
-            <Text key="from-word" dimColor>from</Text>,
+            <Text key="from-word" {...k.tokens.type.caption} dimColor>from</Text>,
             picker(`from:${entry}`, undefined, HOURS, String(built.from), v => save({ ...built, from: Number(v), to: Math.max(built.to, Number(v)) })),
-            <Text key="to-word" dimColor>to</Text>,
+            <Text key="to-word" {...k.tokens.type.caption} dimColor>to</Text>,
             picker(`to:${entry}`, undefined, HOURS, String(built.to), v => save({ ...built, to: Number(v), from: Math.min(built.from, Number(v)) })),
           ]}
           {built && !daily && k.Chips({ id: `allday:${entry}`, chips: [chip('allday', 'All day', built.allDay, () => save({ ...built, allDay: !built.allDay }))] })}
           {daily && [
-            <Text key="at-word" dimColor>at</Text>,
+            <Text key="at-word" {...k.tokens.type.caption} dimColor>at</Text>,
             picker(`at1:${entry}`, undefined, HOURS, String(built.at[0]), v => save({ ...built, at: [Number(v), built.at[1] ?? 13] })),
-            ...(built.every === 'twice' ? [<Text key="and-word" dimColor>and</Text>,
+            ...(built.every === 'twice' ? [<Text key="and-word" {...k.tokens.type.caption} dimColor>and</Text>,
               picker(`at2:${entry}`, undefined, HOURS, String(built.at[1] ?? 13), v => save({ ...built, at: [built.at[0]!, Number(v)] }))] : []),
           ]}
         </Box>
@@ -298,12 +298,12 @@ async function configView($: any, k: Kit, narrow = false) {
             {k.Action({ id: `work:${entry}`, label: 'Use work hours', onPress: () => save({ ...WORK, every: daily ? '1h' : built.every }) })}
           </Box>
         )}
-        {built && <Box key={`cron-line:${entry}`}><Text dimColor wrap="wrap">{describeBuild(built)}</Text></Box>}
+        {built && <Box key={`cron-line:${entry}`}><Text {...k.tokens.type.caption} dimColor wrap="wrap">{describeBuild(built)}</Text></Box>}
         {!built && canType && k.TextField({
           id: `cron-input:${entry}`, value: custom === entry ? draft : cron, placeholder: '0 9-18 * * 1-5',
           onChange: (v: string) => update($, cronDraft, () => v), onSubmit: (v: string) => update($, cronDraft, () => v).then(() => saveAll($)),
         })}
-        {!built && <Text dimColor>minute hour day month weekday</Text>}
+        {!built && <Text {...k.tokens.type.caption} dimColor>minute hour day month weekday</Text>}
       </Box>
     )
   }
@@ -317,13 +317,13 @@ async function configView($: any, k: Kit, narrow = false) {
       onChange: (v: string) => update($, settingsDraft, d => ({ ...(d ?? {}), [f.path]: v })),
       onSubmit: (v: string) => update($, settingsDraft, d => ({ ...(d ?? {}), [f.path]: v })).then(() => saveAll($)),
     })
-    : <Text key={`value:${f.path}`}>{f.of(doc) || '—'}</Text>)
+    : <Text key={`value:${f.path}`} {...k.tokens.type.caption}>{f.of(doc) || '—'}</Text>)
 
   const reload = k.Action({ id: 'reload', label: 'Reload', letter: 'reload', onPress: () => discard($).then(() => readPanes($)) })
   if (!doc) {
     return (
       <Box flexDirection="column" rowGap={1}>
-        <Text dimColor>No config yet. Put it in ~/.on-my-watch/config.json, then press Reload.</Text>
+        <Text {...k.tokens.type.caption} dimColor>No config yet. Put it in ~/.on-my-watch/config.json, then press Reload.</Text>
         <Box flexDirection="row">{reload}</Box>
       </Box>
     )
@@ -357,7 +357,7 @@ async function configView($: any, k: Kit, narrow = false) {
         : <Box key="schedule-state" flexDirection="row" columnGap={1} alignItems="center">
           {k.Icon({ id: 'schedule-running', name: 'dot', alt: 'running', role: 'success', glyph: '' })}
           {k.Tag({ id: 'running', text: 'Running', tone: 'success', emphasis: 'plain' })}
-          {state.next && <Text key="next" dimColor>{`next ${when(state.next)}`}</Text>}
+          {state.next && <Text key="next" {...k.tokens.type.caption} dimColor>{`next ${when(state.next)}`}</Text>}
         </Box>}
       {state.paused
         ? k.Action({ id: 'resume', label: 'Resume', icon: 'play', onPress: () => scheduleCommand($, ['resume']) })
@@ -367,17 +367,17 @@ async function configView($: any, k: Kit, narrow = false) {
   // A refusal can name every query it breaks: the first three say enough.
   const errorLines = saveError ? saveError.split('\n') : []
   return (
-    <Box flexDirection="column" rowGap={1} position="relative">
+    <Box flexDirection="column" rowGap={1}>
       {section('file', 'log', 'Config file', saveBar,
-        <Box key="config-file"><Text dimColor>~/.on-my-watch/config.json</Text></Box>,
+        <Box key="config-file"><Text {...k.tokens.type.caption} dimColor>~/.on-my-watch/config.json</Text></Box>,
         <Box key="config-counts" flexDirection="row" flexWrap="wrap" columnGap={2}>
-          {[plural(repos.length, 'repository', 'repositories'), plural(queries.length, 'query', 'queries'), plural(envs, 'environment')].map(t => <Text key={t} dimColor>{t}</Text>)}
+          {[plural(repos.length, 'repository', 'repositories'), plural(queries.length, 'query', 'queries'), plural(envs, 'environment')].map(t => <Text key={t} {...k.tokens.type.caption} dimColor>{t}</Text>)}
         </Box>,
         <Box key="config-state" flexDirection="row" columnGap={2} alignItems="center">
           {k.Tag({ id: 'valid', text: problems.length ? 'not valid' : 'valid', tone: problems.length ? 'danger' : 'success', emphasis: 'plain' })}
-          {readAt && <Text key="read" dimColor>{`read ${time(readAt)}`}</Text>}
+          {readAt && <Text key="read" {...k.tokens.type.caption} dimColor>{`read ${time(readAt)}`}</Text>}
         </Box>,
-        ...problems.slice(0, 3).map((p: string) => <Text key={`problem:${p}`} color={k.tokens.color.danger} wrap="truncate-end">{p}</Text>),
+        ...problems.slice(0, 3).map((p: string) => <Text key={`problem:${p}`} {...k.tokens.type.caption} color={k.tokens.color.danger} wrap="truncate-end">{p}</Text>),
         errorLines.length > 0 && k.Notice({
           id: 'config-error', tone: 'danger', title: 'Not saved:',
           text: [...errorLines.slice(0, 3), ...(errorLines.length > 3 ? [`and ${errorLines.length - 3} more`] : [])].join('\n'),
@@ -405,8 +405,8 @@ async function configView($: any, k: Kit, narrow = false) {
             onToggle: () => change(rows.map((r, j) => (j === i ? [r[0], list(r[1]).filter(x => x !== m).join(', ')] : r))),
           })),
         })
-        return section('envs', 'breakdown', 'Environments', <Text dimColor>Shown as one in Watch</Text>,
-          ...(rows.length ? [] : [<Box key="envs-none"><Text dimColor>No groups: each environment shows on its own.</Text></Box>]),
+        return section('envs', 'breakdown', 'Environments', <Text {...k.tokens.type.caption} dimColor>Shown as one in Watch</Text>,
+          ...(rows.length ? [] : [<Box key="envs-none"><Text {...k.tokens.type.caption} dimColor>No groups: each environment shows on its own.</Text></Box>]),
           ...rows.map(([name, text], i) => chips
             ? (
               <Box key={`env-row:${i}`} flexDirection="column" rowGap={1}>
@@ -481,7 +481,7 @@ async function configView($: any, k: Kit, narrow = false) {
         row('notify', 'Notify', undefined, k.Chips({ id: 'notify', chips: [toggle('notify.watch', 'Watch', doc.notify?.watch === true), toggle('notify.pull_requests', 'Pull requests', doc.notify?.pull_requests === true)] })))}
 
       {section('schedule', 'schedule', 'Schedule', stateLine,
-        ...(!doc.schedule ? [<Text key="no-schedule" dimColor>No schedule yet.</Text>] : [
+        ...(!doc.schedule ? [<Text key="no-schedule" {...k.tokens.type.caption} dimColor>No schedule yet.</Text>] : [
           group('watch-schedule', 'Watch'),
           cronPicker('', doc.schedule),
           group('prs-schedule', 'Pull requests'),
@@ -869,7 +869,7 @@ export const register: Register = on => {
     if (!latestRun) {
       return (
         <Box flexDirection="column" rowGap={1}>
-          <Text dimColor>No runs yet. Put your config in ~/.on-my-watch/config.json, then check.</Text>
+          <Text {...k.tokens.type.caption} dimColor>No runs yet. Put your config in ~/.on-my-watch/config.json, then check.</Text>
           <Box flexDirection="row">{refresh('all')}</Box>
         </Box>
       )

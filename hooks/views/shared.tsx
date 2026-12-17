@@ -41,7 +41,7 @@ export function pager(k: Kit, key: string, page: number, pages: number, go: (n: 
   const items: unknown[] = []
   if (page > 1) items.push(k.Action({ id: `${key}-prev`, label: '‹', onPress: () => go(page - 1) }))
   shown.forEach((n, i) => {
-    if (i > 0 && n - shown[i - 1]! > 1) items.push(<k.Text key={`${key}-gap:${n}`} dimColor>…</k.Text>)
+    if (i > 0 && n - shown[i - 1]! > 1) items.push(<k.Text key={`${key}-gap:${n}`} {...k.tokens.type.caption} dimColor>…</k.Text>)
     items.push(k.Action({ id: `${key}:${n}`, label: String(n), primary: n === page, onPress: () => go(n) }))
   })
   if (page < pages) items.push(k.Action({ id: `${key}-next`, label: '›', onPress: () => go(page + 1) }))

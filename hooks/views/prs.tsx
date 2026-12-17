@@ -134,16 +134,16 @@ export function PrsView(k: Kit, p: PrsProps) {
     const facts = (
       <Box key={`facts:${key}`} flexDirection="row" flexWrap="wrap" columnGap={1} alignItems="center">
         {fresh && k.Tag({ id: `new:${key}`, text: pr.draft ? 'new draft' : 'new', tone: pr.draft ? 'muted' : 'info', emphasis: 'plain' })}
-        {!grouped && <Text dimColor>{pr.repo.split('/').pop()}</Text>}
+        {!grouped && <Text {...k.tokens.type.caption} dimColor>{pr.repo.split('/').pop()}</Text>}
         {who && (k.can.draw ? <k.Link href={profile} label={who} /> : <Text>{who}</Text>)}
-        {pr.files != null && <Text dimColor>{plural(pr.files, 'file')}</Text>}
-        {pr.files != null && <Text color={color.success}>{`+${pr.additions ?? 0}`}</Text>}
-        {pr.files != null && <Text color={color.danger}>{`−${pr.deletions ?? 0}`}</Text>}
+        {pr.files != null && <Text {...k.tokens.type.caption} dimColor>{plural(pr.files, 'file')}</Text>}
+        {pr.files != null && <Text {...k.tokens.type.caption} color={color.success}>{`+${pr.additions ?? 0}`}</Text>}
+        {pr.files != null && <Text {...k.tokens.type.caption} color={color.danger}>{`−${pr.deletions ?? 0}`}</Text>}
         {open
           // Idle a week or more: the review has stalled.
-          ? <Text color={idleDays >= STALE_DAYS ? color.warning : undefined} dimColor={idleDays < STALE_DAYS}>{`idle ${age(pr.updatedAt)}`}</Text>
-          : <Text dimColor>{`${pr.state === 'MERGED' ? 'merged' : 'closed'} ${age(moved(pr))} ago`}</Text>}
-        {(pr.threads ?? 0) > 0 && <>{k.Icon({ id: `threads:${key}`, name: 'comment', alt: 'open threads', glyph: '' })}<Text dimColor>{k.can.draw ? String(pr.threads) : plural(pr.threads!, 'open thread')}</Text></>}
+          ? <Text {...k.tokens.type.caption} color={idleDays >= STALE_DAYS ? color.warning : undefined} dimColor={idleDays < STALE_DAYS}>{`idle ${age(pr.updatedAt)}`}</Text>
+          : <Text {...k.tokens.type.caption} dimColor>{`${pr.state === 'MERGED' ? 'merged' : 'closed'} ${age(moved(pr))} ago`}</Text>}
+        {(pr.threads ?? 0) > 0 && <>{k.Icon({ id: `threads:${key}`, name: 'comment', alt: 'open threads', glyph: '' })}<Text {...k.tokens.type.caption} dimColor>{k.can.draw ? String(pr.threads) : plural(pr.threads!, 'open thread')}</Text></>}
         {chip}
       </Box>
     )
@@ -157,7 +157,7 @@ export function PrsView(k: Kit, p: PrsProps) {
   // A name with how many it holds.
   const band = (key: string, name: string, count: number) => (
     <Box key={key} flexDirection="row" columnGap={1} alignItems="center">
-      <Text bold wrap="truncate-end">{name}</Text>
+      <Text {...k.tokens.type.caption} bold wrap="truncate-end">{name}</Text>
       {k.Tag({ id: `${key}:count`, text: String(count), tone: 'muted', emphasis: 'count' })}
     </Box>
   )
@@ -171,7 +171,7 @@ export function PrsView(k: Kit, p: PrsProps) {
           <Box key={`band:${repo}`} flexDirection="column" backgroundColor={color.panel}>
             <Box key={`band-top:${repo}`} height={0.25} flexShrink={0} />
             <Box key={`band-pad:${repo}`} paddingX={1} flexDirection="row" columnGap={1} alignItems="center">
-              <Text bold wrap="truncate-end">{repo.split('/').pop()}</Text>
+              <Text {...k.tokens.type.caption} bold wrap="truncate-end">{repo.split('/').pop()}</Text>
               {k.Tag({ id: `repo:${repo}:count`, text: String(prGroups.groups.find(([x]) => x === repo)?.[1].length ?? l.length), tone: 'muted', emphasis: 'count' })}
             </Box>
             <Box key={`band-bottom:${repo}`} height={0.25} flexShrink={0} />
@@ -194,11 +194,11 @@ export function PrsView(k: Kit, p: PrsProps) {
         <Box flexDirection="row" flexShrink={1} minWidth={0} flexWrap="wrap" columnGap={1} alignItems="center">
           {r?.prsCheckedAt
             ? [
-              <Text key="count" bold>{`${prGroups.shown} ${state}`}</Text>,
+              <Text key="count" {...k.tokens.type.caption} bold>{`${prGroups.shown} ${state}`}</Text>,
               <Box key="span" flexShrink={0}>{k.Switcher({ id: 'span', options: SPANS, value: chosen, onChange: p.on.span })}</Box>,
-              !narrow && <Text key="when" dimColor>{refreshed(r.prsCheckedAt)}</Text>,
+              !narrow && <Text key="when" {...k.tokens.type.caption} dimColor>{refreshed(r.prsCheckedAt)}</Text>,
             ]
-            : <Text dimColor>not checked yet</Text>}
+            : <Text {...k.tokens.type.caption} dimColor>not checked yet</Text>}
         </Box>
         <Box flexDirection="row" columnGap={2} alignItems="center" flexShrink={0} flexGrow={1} justifyContent="flex-end">
           {pausedNote(k, p.pausedAt)}
@@ -215,7 +215,7 @@ export function PrsView(k: Kit, p: PrsProps) {
           ],
         })}
       </Box>
-      {(r?.prErrors ?? []).map(err => <Text key={`error:${err}`} dimColor wrap="truncate-end">{err}</Text>)}
+      {(r?.prErrors ?? []).map(err => <Text key={`error:${err}`} {...k.tokens.type.caption} dimColor wrap="truncate-end">{err}</Text>)}
       {sections.filter(([, , list]) => list.length > 0).map(([key, title, list]) => (
         <Box key={`section:${key}`} flexDirection="column" rowGap={0.5}>
           {title && band(`head:${key}`, title, list.length)}
