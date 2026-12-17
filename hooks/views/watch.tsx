@@ -63,7 +63,7 @@ const menuAt = (id: string, inline: boolean, tight: boolean) => {
 const DETAIL_INSET = 2
 const TREND_CELLS = 26
 const SINCE_CELLS = 11
-const MEDIUM_TREND_CELLS = 13
+const MEDIUM_TREND_CELLS = 10
 const MEDIUM_SINCE_CELLS = 10
 
 // Space between two blocks, a Box height since the host rounds fractional padding down: half a line, 9px to 10px.
@@ -97,7 +97,7 @@ export function queryRow(k: Kit, card: string, p: Problem, look: { narrow: boole
         domain: p.threshold == null ? undefined : [0, Math.max(p.threshold * 1.5, ...t!.values)],
         // Normal under 80% of the line, a warning from there, an error past it: the colour says how close the run got.
         zones: p.threshold == null ? undefined : [{ from: p.threshold * WARN_AT, role: 'warning' }, { from: p.threshold, role: 'danger' }],
-        alt: `${p.label} over the last ${plural(t!.values.length, 'run')}`, width: flowing ? CHART_SMALL : look.wide ? 200 : 96, height: 24,
+        alt: `${p.label} over the last ${plural(t!.values.length, 'run')}`, width: flowing ? CHART_SMALL : look.wide ? 200 : 72, height: 24,
       })}</k.Box>}
     </k.Box>
   )
