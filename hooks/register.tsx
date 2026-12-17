@@ -1375,9 +1375,10 @@ function queryRow(k: Kit, $: any, surface: string, card: string, p: Problem, r: 
     : k.IconButton({ id: `bell:${entryKey(p)}`, icon: look.off ? 'bell-off' : 'bell', alt: look.off ? 'notifications off' : 'notifications on', onPress: () => toggleEntry($, p) })
   return k.TreeRow({
     id: `q:${key}`, name: p.label, depth: 0, selected: false,
-    leading: priorityTag(k, `priority:${key}`, p.priority, nameOf(p)),
+    // `leading` is a 16px status icon in TreeRow: the priority word is in the dim count, so colour is never the only cue.
+    leading: k.Icon({ id: `priority:${key}`, name: 'dot', role: ROLE_OF[tone], alt: `${nameOf(p)} priority`, glyph: '' }),
     ref: { text: p.value, href: p.link, onOpen: (href: string) => openWith($, href) },
-    count: p.alert,
+    count: [nameOf(p), p.alert].filter(Boolean).join(', '),
     detail: detail || undefined,
     reveal: { pinned: true, children: <k.Box key={`actions:${key}`} flexDirection="row" columnGap={1} alignItems="center">{bell}{k.IconButton({ id: `inv:${entryKey(p)}`, icon: 'investigate', alt: 'Investigate', onPress: () => investigate($, r, [p], surface) })}</k.Box> },
   })

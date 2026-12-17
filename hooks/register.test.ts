@@ -202,7 +202,7 @@ test('one card per name and environment, the most urgent first, a row per query 
   expect(cards).toEqual(['card:API@Production', 'card:Worker@Staging'])
   expect((await ui.findAll({ key: 'card:API@Production' }))[0].props.borderStyle).toBe('round')
   expect(await ui.find({ key: 'card:API@Production', text: /API.*Production.*Error logs.*Slow requests/ })).toBeDefined()
-  expect(await ui.find({ key: ROW('Error logs'), text: /High.*72.*Error logs.*above 20/ })).toBeDefined()
+  expect(await ui.find({ key: ROW('Error logs'), text: /72.*Error logs.*High, above 20/ })).toBeDefined()
 })
 test('priority, name and environment pickers narrow Watch; their choices come from the config', async ($, on) => {
   const config = { repos: [
@@ -232,7 +232,7 @@ test('in a narrow pane a row keeps its controls and puts its last runs beneath',
 test('every service gets its heading, even alone in its card with one query', async ($, on) => {
   const { ui } = await mounted($, on)
   expect(await ui.find({ key: 'svc:card:Worker@Staging:Queue' })).toBeDefined()
-  expect(await ui.find({ key: ROW('Queue depth', 'Worker@Staging', 'Queue'), text: /Medium.*540.*Queue depth/ })).toBeDefined()
+  expect(await ui.find({ key: ROW('Queue depth', 'Worker@Staging', 'Queue'), text: /540.*Queue depth.*Medium, above/ })).toBeDefined()
   expect(await ui.find({ key: 'svc:card:API@Production:Checkout' })).toBeDefined()
 })
 test('in a card with more than one service, every service gets a heading, one query or many', async ($, on) => {
@@ -1007,10 +1007,10 @@ test('each repository card is headed by the repository name and its count', asyn
 
 test('priorities are High in danger, Medium in warning and Low muted, with no Priorities card to set them', async ($, on) => {
   const { ui } = await mounted($, on, RESULT, PANE)
-  const tone = async (name: string) => JSON.stringify((await ui.findAll({ key: 'priority:card:API@Production:Checkout:Error logs' }))[0])
-  expect(await tone('High')).toContain('"color":"error"')
-  const medium = JSON.stringify((await ui.findAll({ key: 'priority:card:Worker@Staging:Queue:Queue depth' }))[0])
-  expect(medium).toContain('"color":"warning"')
+  // The priority icon is drawn in its tone; the word itself sits in the row's text.
+  const ink = async (key: string) => JSON.stringify((await ui.findAll({ key }))[0])
+  expect(await ink(ROW('Error logs'))).toContain('#C23A50')
+  expect(await ink(ROW('Queue depth', 'Worker@Staging', 'Queue'))).toContain('#926600')
   expect(await (await $.ui.mount(CONFIG)).find({ key: 'card:priorities' })).toBeUndefined()
 })
 test('in a narrow desktop pane a pull request puts its title first, then who, when, CI and reviewers', async ($, on) => {
