@@ -3,7 +3,7 @@
 import type { Kit } from '../kit'
 import type { Part, Problem, Result } from '../../types'
 import { RANKS, ROLE_OF, charted, entryKey, fromStart, nameOf, plural, refreshed, sinceText, spanText, time, toneOfRank, when } from './format'
-import { type Opt, dismiss, level, pausedNote, pickMenu, refreshLine, serviceCount } from './shared'
+import { type Opt, dismiss, level, pausedNote, refreshLine, serviceCount } from './shared'
 
 export type WatchProps = {
   /** The run to draw, already narrowed by the filters. */
@@ -51,6 +51,8 @@ const WARN_AT = 0.8
 // The chart below medium, in px: also the width the `new` tag's slot keeps, so the columns after it stay put.
 const CHART_SMALL = 48
 const TIGHT_COLUMNS = 32
+// Cells one option of an open menu takes, with its padding and border on top of the rows.
+const MENU_ROW = 1.6
 // Cells a row's detail loses to the card's padding and the type icon beside it.
 const DETAIL_INSET = 2.3
 const TREND_CELLS = 13
@@ -147,8 +149,13 @@ export function WatchView(k: Kit, p: WatchProps) {
   // Wide rows also say since when and what they read; below that the label keeps the room.
   const wide = k.breakpoint === 'wide'
   const inline = wide || (!narrow && (p.columns ?? k.columns) >= INLINE_COLUMNS)
-  const picker = (id: string, letter: string, options: Opt[], value: string) =>
-    pickMenu(k, { id, options, value, letter, open: p.open === id, onToggle: () => on.menu(id), onPick: v => on.pick(id, v) })
+  // An open menu takes room of its own under the header, so nothing drawn after it paints over it (the host has no z-index).
+  const menus = new Map<string, { menu: unknown; rows: number }>()
+  const picker = (id: string, letter: string, options: Opt[], value: string) => {
+    const d = k.Dropdown({ id, value, options, open: p.open === id, letter, at: { top: 0, left: 0 }, onToggle: () => on.menu(id), onPick: (v: string) => on.pick(id, v) })
+    menus.set(id, { menu: d.menu, rows: options.length })
+    return <Box key={`menu:${id}`} position="relative" flexShrink={0}>{d.trigger}</Box>
+  }
   const refresh = (part: Part | 'all') => refreshLine(k, part, p.busy, p.since, () => on.refresh(part))
   const back = k.Action({ id: 'back', label: '← Latest', letter: 'back', onPress: on.back })
 
@@ -222,6 +229,9 @@ export function WatchView(k: Kit, p: WatchProps) {
                 {picker('envs', 'envs', p.envs, p.env)}
               </Box>
             </>}
+            {menus.has(p.open) && (
+              <Box key="open-menu" position="relative" height={menus.get(p.open)!.rows * MENU_ROW + 1}>{menus.get(p.open)!.menu}</Box>
+            )}
           </Box>
         )}
 
