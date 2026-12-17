@@ -29,5 +29,5 @@ export type TreeRowProps = {
   /** A time or count, right-aligned in a fixed column; left out when narrow. */
   meta?: string
   /** An action shown on hover, or always when pinned. */
-  reveal?: { pinned: boolean; children: any }
+  reveal?: { pinned: boolean; children: any; /** How many 24px controls `children` holds (default 1): the end slot reserves that width so every row's time column lines up. It grows past it if the content is wider. */ slots?: number }
 }

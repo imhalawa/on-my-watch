@@ -133,12 +133,12 @@ export function desktop(k: Surface, p: TreeRowProps) {
       {!narrow && (
         padded(k, `meta:${p.id}`, <k.Box key={`meta:${p.id}`} justifyContent="flex-end">{p.meta !== undefined && <k.Text {...type.meta} wrap="truncate-end">{p.meta}</k.Text>}</k.Box>, { width: TIME, flexShrink: 0 })
       )}
-      <k.Box key={`slot:${p.id}`} width={SLOT} height={ROW} flexShrink={0} alignItems="center" justifyContent="flex-end">
+      <k.Box key={`slot:${p.id}`} minWidth={SLOT * (p.reveal?.slots ?? 1)} height={ROW} flexShrink={0} alignItems="center" justifyContent="flex-end">
         {p.reveal && Hoverable(k, { id: `reveal:${p.id}`, scope, pinned: p.reveal.pinned || p.selected, children: p.reveal.children })}
       </k.Box>
       </k.Box>
       {p.detail && !inline && (
-        <k.Box key={`detail:${p.id}`} flexDirection="row" minWidth={0} paddingRight={SLOT}>
+        <k.Box key={`detail:${p.id}`} flexDirection="row" minWidth={0} paddingRight={SLOT * (p.reveal?.slots ?? 1)}>
           {space_(k, `detail-indent:${p.id}`, INSET + PITCH * p.depth + CHEVRON + GAP + 16)}
           <k.Box key={`detail-body:${p.id}`} minWidth={0} flexShrink={1} paddingLeft={space.gap}>{p.detail}</k.Box>
         </k.Box>

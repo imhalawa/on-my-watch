@@ -69,7 +69,7 @@ export function queryRow(k: Kit, card: string, p: Problem, look: { narrow: boole
     ref: { text: p.value, href: p.link, onOpen: on.open },
     count: [nameOf(p), p.alert].filter(Boolean).join(', '),
     detail: detail || undefined, detailInline: true,
-    reveal: { pinned: true, children: <k.Box key={`actions:${key}`} flexDirection="row" columnGap={1} alignItems="center">{bell}{k.IconButton({ id: `inv:${entryKey(p)}`, icon: 'investigate', alt: 'Investigate', onPress: () => on.investigate(p) })}</k.Box> },
+    reveal: { pinned: true, slots: 2, children: <k.Box key={`actions:${key}`} flexDirection="row" columnGap={1} alignItems="center">{bell}{k.IconButton({ id: `inv:${entryKey(p)}`, icon: 'investigate', alt: 'Investigate', onPress: () => on.investigate(p) })}</k.Box> },
   })
 }
 
