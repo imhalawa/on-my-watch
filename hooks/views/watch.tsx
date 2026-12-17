@@ -107,7 +107,7 @@ export function queryRow(k: Kit, card: string, p: Problem, look: { narrow: boole
   const arrow = moved && !charted(p) && <k.Text key={`moved:${key}`} color={moved[1]}>{moved[0]}</k.Text>
   const bell = p.notify === false
     ? k.Icon({ id: `quiet:${key}`, name: 'bell-off', alt: 'notifications off in the config', glyph: 'quiet', layout: { paddingX: 'xs' } })
-    : k.IconButton({ id: `bell:${entryKey(p)}`, icon: look.off ? 'bell-off' : 'bell', role: look.off ? 'muted' : 'info', alt: look.off ? 'notifications off' : 'notifications on', onPress: () => on.toggle(p) })
+    : k.IconButton({ id: `bell:${entryKey(p)}`, icon: look.off ? 'bell-off' : 'bell', role: look.off ? 'muted' : 'success', alt: look.off ? 'notifications off' : 'notifications on', onPress: () => on.toggle(p) })
   const actions = <k.Box key={`actions:${key}`} flexDirection="row" columnGap={1} alignItems="center">{bell}{k.IconButton({ id: `inv:${entryKey(p)}`, icon: 'investigate', role: 'info', alt: 'Investigate', onPress: () => on.investigate(p) })}</k.Box>
   const overArrow = <k.Box key={`over-arrow:${key}`} width={flowing ? undefined : ALERT_CELLS + 2} flexDirection="row" columnGap={1} flexShrink={flowing ? 1 : 0} minWidth={0}>{over}{arrow}</k.Box>
   // Medium and wide have the room for one line. Narrower, the pieces flow and wrap where the width ends, so nothing is cut and no
@@ -130,7 +130,7 @@ export function queryRow(k: Kit, card: string, p: Problem, look: { narrow: boole
   return k.TreeRow({
     id: `q:${key}`, name: p.label, depth: 0, selected: false,
     // `leading` is a 16px status icon in TreeRow: each priority has its own shape, so colour is never the only cue, and its name is the icon's alt.
-    leading: k.Icon({ id: `type:${key}`, name: p.source === 'logs' ? 'log' : p.source, role: 'muted', alt: p.source, glyph: '' }),
+    leading: k.Icon({ id: `type:${key}`, name: p.source === 'logs' ? 'log' : p.source, role: ROLE_OF[tone], alt: p.source, glyph: '' }),
     ref: { text: p.value, href: p.link, onOpen: on.open },
     // Wide: one line, with a fixed name column so the environment, chart and since start at the same x on every row.
     // Medium and narrow: the detail goes under the name, where it can't be cut or push the name into a wrap.
