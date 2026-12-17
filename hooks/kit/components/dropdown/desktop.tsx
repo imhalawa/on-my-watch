@@ -6,6 +6,8 @@ import { scopeOf } from '../../hover-scope'
 import { controlRow, edge, FILL } from '../../shared/control'
 import { press } from '../../shared/press'
 
+const OPTION = 20
+
 export function desktop(k: Surface, p: DropdownProps) {
   const { color, size, space } = k.tokens
   const glyph = (id: string, o: DropdownOption) => o.icon && Icon(k, { id, name: o.icon, alt: o.label })
@@ -44,7 +46,7 @@ export function desktop(k: Surface, p: DropdownProps) {
                 glyph(`option:${p.id}:${o.value}`, o),
                 <k.Box key={`label:${p.id}:${o.value}`} flexGrow={1} minWidth={0}><k.Text color={picked ? color.accent : color.text} weight={picked ? 'semibold' : undefined} wrap="truncate-end">{o.label}</k.Text></k.Box>,
                 o.meta && Tag(k, { id: `meta:${p.id}:${o.value}`, text: o.meta, tone: 'muted', emphasis: 'count' }),
-              ]), { flexGrow: 1 })}
+              ], { content: OPTION }), { flexGrow: 1 })}
           </k.Box>
         )
       })}

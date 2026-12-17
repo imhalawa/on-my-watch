@@ -61,7 +61,7 @@ const menuAt = (id: string, inline: boolean, tight: boolean) => {
 }
 // Cells a row's detail loses to the card's padding and the type icon beside it.
 const DETAIL_INSET = 2.05
-const TREND_CELLS = 21
+const TREND_CELLS = 26
 const SINCE_CELLS = 11
 const MEDIUM_TREND_CELLS = 13
 const MEDIUM_SINCE_CELLS = 10
@@ -97,7 +97,7 @@ export function queryRow(k: Kit, card: string, p: Problem, look: { narrow: boole
         domain: p.threshold == null ? undefined : [0, Math.max(p.threshold * 1.5, ...t!.values)],
         // Normal under 80% of the line, a warning from there, an error past it: the colour says how close the run got.
         zones: p.threshold == null ? undefined : [{ from: p.threshold * WARN_AT, role: 'warning' }, { from: p.threshold, role: 'danger' }],
-        alt: `${p.label} over the last ${plural(t!.values.length, 'run')}`, width: flowing ? CHART_SMALL : look.wide ? 160 : 96, height: 24,
+        alt: `${p.label} over the last ${plural(t!.values.length, 'run')}`, width: flowing ? CHART_SMALL : look.wide ? 200 : 96, height: 24,
       })}</k.Box>}
     </k.Box>
   )
@@ -195,7 +195,7 @@ export function WatchView(k: Kit, p: WatchProps) {
           // Line one: what the last check found, History and Refresh; line two: what to show and check.
           <Box key="watch" flexDirection="column">
             <Box key="header" flexDirection="row" flexWrap="wrap" justifyContent="space-between" alignItems="center" columnGap={2} rowGap={1} paddingX={1}>
-              <Box flexDirection="row" flexShrink={1} minWidth={0} columnGap={1} rowGap={1} alignItems="center" flexWrap={inline ? 'nowrap' : 'wrap'}>
+              <Box flexDirection="row" flexShrink={1} minWidth={0} columnGap={1} rowGap={1} alignItems="center" flexWrap={inline ? undefined : 'wrap'}>
                 {!r.checkedAt
                   ? <Text dimColor>not checked yet</Text>
                   : r.status === 'failed'
