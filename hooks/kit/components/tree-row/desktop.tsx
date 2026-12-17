@@ -15,6 +15,7 @@ const CHEVRON = 16 // px: the column, and the press target's width
 const TARGET = 24 // px: the chevron's press target, the full row tall and centred on the column by flex, so it reaches the same distance each side
 const STOP = 4 // px: the elbow ends this far before the chevron's slot, on chevron rows and leaf rows alike
 const GAP = 8 // px: chevron to icon
+const NAME_FLOOR = 8 // cells: an inline row's title never shrinks below this, so a short pane clips the row instead of drawing the detail over it
 const META = 48 // px: the time column
 const SLOT = 24 / 8 // 24px, the IconButton: always reserved so the time column lines up
 const PAD = (ROW - 1) / 2 // 1/6 line: what centres one line of text in a row. Spaced with a Box height, never padding: the real host rounds a fractional padding down (about 2px of 3.33 at a 20px line), but takes a fractional height exactly
@@ -113,7 +114,7 @@ export function desktop(k: Surface, p: TreeRowProps) {
         </k.Box>}
         {p.leading && <k.Box key={`leading:${p.id}`} height={ROW} flexShrink={0} alignItems="center">{p.leading}</k.Box>}
       </k.Box>
-      <k.Box key={`name:${p.id}`} flexShrink={1} flexGrow={inline ? 0 : 1} minWidth={0} width={inline ? p.nameWidth : undefined}>
+      <k.Box key={`name:${p.id}`} flexShrink={1} flexGrow={inline ? 0 : 1} minWidth={inline ? NAME_FLOOR : 0} width={inline ? p.nameWidth : undefined}>
         {(() => {
           const title = p.ref
             ? <k.Text>{refInline(k, p)}{' '}<k.Text color={p.selected ? color.accent : undefined}>{p.name}</k.Text></k.Text>
