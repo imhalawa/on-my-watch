@@ -50,7 +50,7 @@ const WARN_AT = 0.8
 const TIGHT_COLUMNS = 32
 const TREND_CELLS = 13
 const SINCE_CELLS = 11
-const MEDIUM_TREND_CELLS = 12
+const MEDIUM_TREND_CELLS = 10
 const MEDIUM_SINCE_CELLS = 10
 
 // Space between two blocks, a Box height since the host rounds fractional padding down: half a line, 9px to 10px.
@@ -80,9 +80,11 @@ export function queryRow(k: Kit, card: string, p: Problem, look: { narrow: boole
       {charted(p) && <k.Box key={`chart:${key}`} flexShrink={0} backgroundColor={color.panel}>{k.Sparkline({
         id: `spark:${key}`, values: fromStart(t!.values), role: p.threshold == null ? 'text' : 'success',
         threshold: p.threshold ?? undefined,
+        // The same scale in every chart, so the line sits at the same height and runs compare.
+        domain: p.threshold == null ? undefined : [0, Math.max(p.threshold * 1.5, ...t!.values)],
         // Normal under 80% of the line, a warning from there, an error past it: the colour says how close the run got.
         zones: p.threshold == null ? undefined : [{ from: p.threshold * WARN_AT, role: 'warning' }, { from: p.threshold, role: 'danger' }],
-        alt: `${p.label} over the last ${plural(t!.values.length, 'run')}`, width: look.tight ? 56 : look.narrow ? 40 : look.wide ? 96 : 80, height: 24,
+        alt: `${p.label} over the last ${plural(t!.values.length, 'run')}`, width: look.tight ? 56 : look.narrow ? 40 : look.wide ? 96 : 72, height: 24,
       })}</k.Box>}
     </k.Box>
   )
