@@ -21,6 +21,8 @@ export type WatchProps = {
   envs: Opt[]; env: string
   /** Entry keys whose notifications are off. */
   quiet: string[]
+  /** The columns the pane has, when the host says; a view of the kit alone assumes a wide one. */
+  columns?: number
   on: {
     menu: (id: string) => unknown
     /** A choice in the dropdown `id`: window, priorities, names or envs. */
@@ -39,13 +41,17 @@ export type WatchProps = {
 const ENV_CELLS = 18
 // The name column, in cells: the value, label and alert line.
 const NAME_CELLS = 28
+const ALERT_CELLS = 10
+const TIGHT_COLUMNS = 36
+const TREND_CELLS = 13
+const SINCE_CELLS = 13
 
 // Space between two blocks, a Box height since the host rounds fractional padding down: half a line, 9px to 10px.
 const gap = (k: Kit, id: string) => <k.Box key={`gap:${id}`} height={0.5} flexShrink={0} />
 
 // One query over its line: its priority, the value as a link to Datadog, its label and alert line; under it what it
 // reads, the chart, since when and up or down; the bell and Investigate at the end.
-export function queryRow(k: Kit, card: string, p: Problem, look: { narrow: boolean; wide: boolean; off: boolean }, on: WatchProps['on']) {
+export function queryRow(k: Kit, card: string, p: Problem, look: { narrow: boolean; wide: boolean; tight: boolean; off: boolean }, on: WatchProps['on']) {
   const { color } = k.tokens
   const key = `${card}:${p.label}@${p.env}`
   const t = p.trend
@@ -53,23 +59,33 @@ export function queryRow(k: Kit, card: string, p: Problem, look: { narrow: boole
   // Up or down against the last run: what an on-call glance needs, not the threshold it crossed.
   // Flat is said too: no arrow would read as no data.
   const moved = p.raw == null || t?.previous == null ? null
-    : p.raw > t.previous ? ['↑', color.danger] as const : p.raw < t.previous ? ['↓', color.success] as const : ['→', color.muted] as const
+    : p.raw > t.previous ? ['↑', color.text] as const : p.raw < t.previous ? ['↓', color.success] as const : ['→', color.muted] as const
   const since = sinceText(p)
   // The environment first, in a column of its own width, so it lines up down every card.
-  const detail = (
-    <k.Box key={`detail:${key}`} flexDirection="row" columnGap={2} alignItems="center">
-      <k.Box key={`env:${key}`} width={look.wide ? ENV_CELLS : undefined} flexShrink={0}><k.Text dimColor wrap="truncate-end">{p.env}</k.Text></k.Box>
-      {look.wide && k.Icon({ id: `source:${key}`, name: p.source === 'logs' ? 'log' : p.source, alt: p.source, glyph: '' })}
+  const envCell = <k.Box key={`env:${key}`} width={look.wide ? ENV_CELLS : undefined} flexShrink={look.tight ? 1 : 0} minWidth={0}><k.Text dimColor wrap="truncate-end">{p.env}</k.Text></k.Box>
+  // One slot for the chart or `new`, so the words after it start at the same x on every row.
+  const trend = (
+    <k.Box key={`trend:${key}`} width={look.wide ? TREND_CELLS : undefined} flexShrink={0} flexDirection="row" alignItems="center">
       {t?.isNew && k.Tag({ id: `new:${key}`, text: 'new', tone: 'info', emphasis: 'plain' })}
       {/* On a panel and 24px tall, so a small rise still reads against the threshold line. */}
       {charted(p) && <k.Box key={`chart:${key}`} flexShrink={0} backgroundColor={color.panel}>{k.Sparkline({
-        id: `spark:${key}`, values: fromStart(t!.values), role: ROLE_OF[tone],
+        id: `spark:${key}`, values: fromStart(t!.values), role: 'text',
         threshold: p.threshold ?? undefined,
-        alt: `${p.label} over the last ${plural(t!.values.length, 'run')}`, width: look.wide ? 96 : look.narrow ? 40 : 80, height: 24,
+        alt: `${p.label} over the last ${plural(t!.values.length, 'run')}`, width: look.narrow ? 56 : 96, height: 24,
       })}</k.Box>}
-      {since && <k.Text key={`since:${key}`} dimColor wrap="truncate-end">{since}</k.Text>}
-      {moved && <k.Text key={`moved:${key}`} color={moved[1]}>{moved[0]}</k.Text>}
     </k.Box>
+  )
+  // The dashed line in the chart is the threshold; its words sit right after it.
+  const over = <k.Box key={`alert:${key}`} width={look.wide ? ALERT_CELLS : undefined} flexShrink={look.tight ? 1 : 0} minWidth={0}><k.Text dimColor wrap="truncate-end">{p.alert}</k.Text></k.Box>
+  const sinceSlot = <k.Box key={`since-slot:${key}`} width={look.wide ? SINCE_CELLS : undefined} flexShrink={0}>{since && <k.Text key={`since:${key}`} dimColor wrap="truncate-end">{since}</k.Text>}</k.Box>
+  const arrow = moved && <k.Text key={`moved:${key}`} color={moved[1]}>{moved[0]}</k.Text>
+  const detail = look.tight ? (
+    <k.Box key={`detail:${key}`} flexDirection="column">
+      <k.Box key={`detail-a:${key}`} flexDirection="row" columnGap={1} alignItems="center">{envCell}{over}</k.Box>
+      <k.Box key={`detail-b:${key}`} flexDirection="row" columnGap={1} alignItems="center">{trend}{sinceSlot}{arrow}</k.Box>
+    </k.Box>
+  ) : (
+    <k.Box key={`detail:${key}`} flexDirection="row" columnGap={look.narrow ? 1 : 2} alignItems="center">{envCell}{trend}{over}{sinceSlot}{arrow}</k.Box>
   )
   const bell = p.notify === false
     ? k.Icon({ id: `quiet:${key}`, name: 'bell-off', alt: 'notifications off in the config', glyph: 'quiet', layout: { paddingX: 'xs' } })
@@ -77,9 +93,8 @@ export function queryRow(k: Kit, card: string, p: Problem, look: { narrow: boole
   return k.TreeRow({
     id: `q:${key}`, name: p.label, depth: 0, selected: false,
     // `leading` is a 16px status icon in TreeRow: each priority has its own shape, so colour is never the only cue, and its name is the icon's alt.
-    leading: k.Icon({ id: `priority:${key}`, name: iconOfRank(p.priority), role: ROLE_OF[tone], alt: `${nameOf(p)} priority`, glyph: '' }),
+    leading: k.Icon({ id: `type:${key}`, name: p.source === 'logs' ? 'log' : p.source, role: ROLE_OF[tone], alt: `${p.source}, ${nameOf(p)} priority`, glyph: '' }),
     ref: { text: p.value, href: p.link, onOpen: on.open },
-    count: p.alert,
     // Wide: one line, with a fixed name column so the environment, chart and since start at the same x on every row.
     // Medium and narrow: the detail goes under the name, where it can't be cut or push the name into a wrap.
     detail, detailPlacement: look.wide ? 'inline' : 'below', nameWidth: look.wide ? NAME_CELLS : undefined,
@@ -89,8 +104,11 @@ export function queryRow(k: Kit, card: string, p: Problem, look: { narrow: boole
 
 export function WatchView(k: Kit, p: WatchProps) {
   const { Box, Text } = k
+  const { color } = k.tokens
   const { r, on } = p
   const narrow = k.breakpoint === 'narrow'
+  // A side pane of about 28 columns: the detail takes two lines so the since and the threshold stay whole.
+  const tight = narrow && (p.columns ?? (k as unknown as { columns?: number }).columns ?? 100) < TIGHT_COLUMNS
   // Wide rows also say since when and what they read; below that the label keeps the room.
   const wide = k.breakpoint === 'wide'
   const picker = (id: string, letter: string, options: Opt[], value: string) =>
@@ -146,20 +164,24 @@ export function WatchView(k: Kit, p: WatchProps) {
                       </Box>
                       : <Text dimColor>{r.problems.length ? 'Nothing urgent' : 'Checked'}</Text>}
                 {picker('window', 'window', p.windows, p.window)}
-                {r.checkedAt && <Text key="checked" dimColor>{wide ? refreshed(r.checkedAt) : when(r.checkedAt)}</Text>}
+                {/* Wide, all four pickers fit one row; narrower, the three filters take a row of their own. */}
+                {wide && <>{picker('priorities', 'priorities', p.priorities, p.priority)}{picker('names', 'names', p.names, p.name)}{picker('envs', 'envs', p.envs, p.env)}</>}
+                {r.checkedAt && <Text key="checked" dimColor>{refreshed(r.checkedAt)}</Text>}
               </Box>
-              <Box flexDirection="row" columnGap={2} alignItems="center" flexShrink={0} flexGrow={1} justifyContent="flex-end">
+              <Box flexDirection="row" columnGap={1} alignItems="center" flexShrink={0} flexGrow={1} justifyContent="flex-end">
                 {pausedNote(k, p.pausedAt)}
                 {k.Action({ id: 'history', label: 'History', icon: 'history', role: 'info', letter: 'history', onPress: on.history })}
                 {refresh('watch')}
               </Box>
             </Box>
- {gap(k, 'filters')}
-            <Box key="filters" flexDirection="row" flexWrap="wrap" columnGap={1} alignItems="center">
-              {picker('priorities', 'priorities', p.priorities, p.priority)}
-              {picker('names', 'names', p.names, p.name)}
-              {picker('envs', 'envs', p.envs, p.env)}
-            </Box>
+            {!wide && <>
+              {gap(k, 'filters')}
+              <Box key="filters" flexDirection="row" flexWrap="wrap" columnGap={1} alignItems="center">
+                {picker('priorities', 'priorities', p.priorities, p.priority)}
+                {picker('names', 'names', p.names, p.name)}
+                {picker('envs', 'envs', p.envs, p.env)}
+              </Box>
+            </>}
           </Box>
         )}
 
@@ -169,21 +191,30 @@ export function WatchView(k: Kit, p: WatchProps) {
       {cards.map((list, i) => {
         const first = list[0]!
         const id = `card:${first.name}`
-        // A card: the name with its most urgent priority and how many queries are over, then a heading per service and
-        // a row per query. No outline: the divider above it sets a card apart.
+        // A card: its name on a band of its own, then a heading per service and a row per query, with space between the rows.
         return (
           <Box key={id} flexDirection="column">
-            {i > 0 && <>{gap(k, `above:${id}`)}{k.Divider({ id: `rule:${id}`, direction: 'horizontal' })}{gap(k, `below:${id}`)}</>}
-            <Box key={`head:${id}`} flexDirection="row" alignItems="center" columnGap={2}>
-              <Box key={`title:${id}`} flexGrow={1} minWidth={0}><Text bold>{first.name}</Text></Box>
+            {i > 0 && gap(k, `above:${id}`)}
+            <Box key={`band:${id}`} flexDirection="column" backgroundColor={color.panel}>
+              <Box key={`band-top:${id}`} height={0.25} flexShrink={0} />
+              <Box key={`title-pad:${id}`} paddingX={1}><Text key={`title:${id}`} bold>{first.name}</Text></Box>
+              <Box key={`band-bottom:${id}`} height={0.25} flexShrink={0} />
             </Box>
-            {/* Every service gets its heading, one query or many, so every card reads the same way. */}
-            {[...new Set(list.map(q => q.service ?? ''))].map(service => (
-              <Box key={`svc:${id}:${service}`} flexDirection="column" paddingTop={0}>
-                {service && <Text key={`svc-name:${id}:${service}`} bold dimColor wrap="truncate-end">{service}</Text>}
-                {list.filter(q => (q.service ?? '') === service).map(q => queryRow(k, `${id}:${service}`, q, { narrow, wide, off: p.quiet.includes(entryKey(q)) }, on))}
-              </Box>
-            ))}
+            <Box key={`inner:${id}`} flexDirection="column" paddingX={1}>
+              {/* Every service gets its heading, one query or many, so every card reads the same way. */}
+              {[...new Set(list.map(q => q.service ?? ''))].map(service => (
+                <Box key={`svc:${id}:${service}`} flexDirection="column">
+                  {gap(k, `svc-gap:${id}:${service}`)}
+                  {service && <Text key={`svc-name:${id}:${service}`} dimColor wrap="truncate-end">{service}</Text>}
+                  {list.filter(q => (q.service ?? '') === service).map(q => (
+                    <Box key={`slot:${id}:${service}:${q.label}@${q.env}`} flexDirection="column">
+                      {gap(k, `row-gap:${id}:${service}:${q.label}@${q.env}`)}
+                      {queryRow(k, `${id}:${service}`, q, { narrow, wide, tight, off: p.quiet.includes(entryKey(q)) }, on)}
+                    </Box>
+                  ))}
+                </Box>
+              ))}
+            </Box>
           </Box>
         )
       })}

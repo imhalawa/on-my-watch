@@ -214,17 +214,17 @@ test('one name in two environments is one card, with the environment on each row
   expect(await ui.find({ key: ROW('Errors', 'Giftcard', 'Activation', 'Production'), text: /Production/ })).toBeDefined()
 })
 
-test('every priority level has its own icon on its rows; the header counts only the urgent ones', async ($, on) => {
+test('every priority level is named on its row; the header counts only the urgent ones', async ($, on) => {
   const all = { ...RESULT, problems: [1, 2, 3, 4, 5].map(n => problem(`Svc${n}`, 'Api', 'Production', `Label ${n}`, n, 'logs', String(n), 'above 1', { raw: n })) }
   const { ui } = await mounted($, on, all)
   // Low and below stay in the rows: the header says what needs attention.
   const counted = JSON.stringify((await ui.findAll({ key: 'counts' }))[0])
   expect(counted.match(/\d+ (High|Medium|Low|P4|P5) services?/g)).toEqual(['1 High service', '1 Medium service'])
-  // Five different shapes, colours aside: no priority is told apart by colour alone.
-  const sources: string[] = []
-  const walk = (n: any) => { if (n?.props?.source && / priority$/.test(String(n.props.alt ?? ''))) sources.push(String(n.props.source).replace(/(stroke|fill)="#[0-9A-Fa-f]{6}"/g, '')); (n?.children ?? []).forEach(walk) }
+  // Every priority is named on its row, so none is told apart by colour alone.
+  const alts: string[] = []
+  const walk = (n: any) => { if (n?.props?.alt && / priority$/.test(String(n.props.alt))) alts.push(String(n.props.alt)); (n?.children ?? []).forEach(walk) }
   for (const row of await ui.findAll({ type: 'Box' })) if (/^q:/.test(String((row as any).key))) walk(row)
-  expect(new Set(sources).size).toBe(5)
+  expect(alts.map(a => a.replace(/^\w+, /, '')).sort()).toEqual(['High priority', 'Low priority', 'Medium priority', 'P4 priority', 'P5 priority'])
 })
 
 test('a row\'s chart draws its threshold line', async ($, on) => {
@@ -363,30 +363,45 @@ const lit = async (ui: any, key: string) => {
   throw new Error(`no control drawn for ${key}`)
 }
 
-test('wide, a row says what it reads; medium and narrow drop it so the label keeps its room', async ($, on) => {
-  const alts = async (columns: number) => {
-    const { ui } = await mounted($, on, RESULT, at(columns))
-    const found = svgAlts((await ui.findAll({ key: ROW('Error logs') }))[0])
+test('every width leads a row with its type, in the priority colour, named with its priority', async ($, on) => {
+  const { ui: first } = await mounted($, on, RESULT, at(120))
+  const typeAlts = async (ui: any) => svgAlts((await ui.findAll({ key: ROW('Error logs') }))[0]).filter(a => /^logs, \w+ priority$/.test(a))
+  expect(await typeAlts(first)).toHaveLength(1)
+  await first.unmount()
+  for (const columns of [80, 40]) {
+    const ui = await $.ui.mount(at(columns))
+    expect(await typeAlts(ui)).toHaveLength(1)
     await ui.unmount()
-    return found
   }
-  expect(await alts(120)).toEqual(expect.arrayContaining(['Error logs over the last 4 runs', 'logs']))
 })
 
-test('medium, a row drops what it reads, so its label keeps its room', async ($, on) => {
+test('in a side pane of 28 columns a row keeps the threshold and since whole, on two lines under the label', async ($, on) => {
+  const { ui } = await mounted($, on, RESULT, at(28))
+  const row = (await ui.findAll({ key: ROW('Error logs') }))[0]
+  expect(textOf(row)).toContain(`since ${clock(SINCE)}`)
+  expect(textOf(row)).toContain('above 20')
+  expect(await ui.find({ key: `detail-a:${ROW('Error logs').slice(2)}` })).toBeDefined()
+  expect(await ui.find({ key: `detail-b:${ROW('Error logs').slice(2)}` })).toBeDefined()
+})
+test('medium, a row keeps its chart and since under the label', async ($, on) => {
   const { ui } = await mounted($, on, RESULT, at(80))
   const row = (await ui.findAll({ key: ROW('Error logs') }))[0]
   expect(textOf(row)).toContain('since')
   expect(svgAlts(row)).toContain('Error logs over the last 4 runs')
-  expect(svgAlts(row)).not.toContain('logs')
+  expect(svgAlts(row).some(a => /^logs, \w+ priority$/.test(a))).toBe(true)
 })
 test('the window is chosen in the header; three filters stay below, named short when narrow', async ($, on) => {
   const { ui: wide } = await mounted($, on, { ...RESULT, window: '15m' }, at(120), { window: '1h' })
   expect((await wide.findAll({ key: 'header' }))[0].children.flat(9).some((c: any) => JSON.stringify(c ?? '').includes('"window"'))).toBe(true)
-  expect((await wide.findAll({ key: 'filters' }))[0].children.filter(Boolean)).toHaveLength(3)
+  // Wide, the three filters sit in the header with the window; below that they take a row of their own.
+  expect(await wide.findAll({ key: 'filters' })).toHaveLength(0)
+  expect((await wide.findAll({ key: 'header' }))[0].children.flat(9).some((c: any) => JSON.stringify(c ?? '').includes('"envs"'))).toBe(true)
   // The config's own window, not the last run's: that run may have checked another window picked earlier.
   expect(await optionsOf(wide, 'window')).toContain('Config: last hour')
   await wide.unmount()
+  const medium = await $.ui.mount(at(80))
+  expect((await medium.findAll({ key: 'filters' }))[0].children.filter(Boolean)).toHaveLength(3)
+  await medium.unmount()
   const narrow = await $.ui.mount(at(40))
   expect(await labelOf(narrow, 'priorities')).toBe('Priority')
   expect(await labelOf(narrow, 'names')).toBe('Repository')

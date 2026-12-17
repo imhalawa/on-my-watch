@@ -995,7 +995,7 @@ export const register: Register = on => {
     const windows = WINDOWS.map(o => (o.value === '' && configured ? { ...o, label: `Config: ${windowLabel(configured)}` } : o))
 
     return WatchView(k, {
-      r, archived: view === 'archived', open, busy, since, pausedAt,
+      r, archived: view === 'archived', open, busy, since, pausedAt, columns: (e.props as { bodyColumns?: number }).bodyColumns,
       windows, window: await read($, watchWindow),
       priorities: priorityOptions, priority: chosenPriority, names: nameOptions, name: chosenName, envs: envOptions, env: chosenEnv,
       quiet: quietOnes,
