@@ -4,15 +4,13 @@ import type { Kit } from '../kit'
 import { px } from './shared'
 import type { Part, Problem, Result } from '../../types'
 import { RANKS, ROLE_OF, charted, entryKey, fromStart, nameOf, plural, refreshed, sinceText, spanText, time, toneOfRank, when } from './format'
-import { type Opt, dismiss, level, pausedNote, refreshLine, serviceCount } from './shared'
+import { type Opt, level, pausedNote, refreshLine, serviceCount } from './shared'
 
 export type WatchProps = {
   /** The run to draw, already narrowed by the filters. */
   r: Result
   /** An older run opened from History: its header says when it ran, and offers the way back. */
   archived?: boolean
-  /** The dropdown whose menu is open, by id; empty for none. */
-  open: string
   busy: Part | 'all' | null
   since: string | null
   pausedAt?: string | null
@@ -25,7 +23,6 @@ export type WatchProps = {
   /** The columns the pane has, when the host says; a view of the kit alone assumes a wide one. */
   columns?: number
   on: {
-    menu: (id: string) => unknown
     /** A choice in the dropdown `id`: window, priorities, names or envs. */
     pick: (id: string, value: string) => unknown
     refresh: (part: Part | 'all') => unknown
@@ -52,20 +49,8 @@ const WARN_AT = 0.8
 // The chart below medium, in px: also the width the `new` tag's slot keeps, so the columns after it stay put.
 const CHART_SMALL = 50
 const TIGHT_COLUMNS = 32
-// Where an open menu starts, in cells from the pane's top left, under its trigger. The window is on the header's first row after a slot for
-// the counts; the three filters are on a row of their own, each in a slot of fixed width, so a menu knows where its trigger is.
-const COUNTS_CELLS = 13
 // The cells the value's link takes at the start of a row's name column.
 const REF_CELLS = 5
-// Wide shows 'All priorities', 'All repositories', 'All environments'; below it the words are short.
-const SLOT_CELLS = (wide: boolean): Record<string, number> => (wide ? { priorities: 13, names: 15, envs: 16 } : { priorities: 11, names: 12, envs: 9 })
-const slotLeft = (wide: boolean, id: string) => { const c = SLOT_CELLS(wide); return id === 'priorities' ? 0 : id === 'names' ? c.priorities! + 1 : c.priorities! + c.names! + 2 }
-const menuAt = (id: string, wide: boolean, tight: boolean, narrow: boolean) => {
-  // Medium: the filters sit in slots of fixed width, so a menu opens under its own trigger. Narrower they wrap and the menus open at the left edge.
-  // Measured in the app: a line is 18px, the header's first row 24px, so the filters' row ends about 3 lines down.
-  if (!narrow) return { top: id === 'window' ? 1.5 : 3, left: id === 'window' ? 1 + COUNTS_CELLS + 1 : 1 + slotLeft(wide, id) }
-  return { top: id === 'window' ? 1.5 : tight ? (id === 'envs' ? 9.8 : 7.5) : 5.3, left: 0 }
-}
 // Cells a row's detail loses to the card's padding and the type icon beside it.
 const DETAIL_INSET = 2
 const TREND_CELLS = 26
@@ -164,13 +149,10 @@ export function WatchView(k: Kit, p: WatchProps) {
   // Wide rows also say since when and what they read; below that the label keeps the room.
   const wide = k.breakpoint === 'wide'
   const inline = wide || (!narrow && (p.columns ?? k.columns) >= INLINE_COLUMNS)
-  // The host has no z-index and paints in tree order, so an open menu is drawn last, at the root's end, where its trigger is.
-  const menus = new Map<string, unknown>()
-  const picker = (id: string, letter: string, options: Opt[], value: string) => {
-    const d = k.Dropdown({ id, value, options, open: p.open === id, letter, at: menuAt(id, wide, tight, narrow), onToggle: () => on.menu(id), onPick: (v: string) => on.pick(id, v) })
-    menus.set(id, d.menu)
-    return <Box key={`menu:${id}`} position="relative" flexShrink={0} width={!narrow ? SLOT_CELLS(wide)[id] : undefined}>{d.trigger}</Box>
-  }
+  // The host draws the control, its menu and where it opens.
+  const picker = (id: string, _letter: string, options: Opt[], value: string) => (
+    <Box key={`dropdown:${id}`} flexShrink={0}>{k.Dropdown({ id, value, options, onPick: (v: string) => on.pick(id, v) })}</Box>
+  )
   const refresh = (part: Part | 'all') => refreshLine(k, part, p.busy, p.since, () => on.refresh(part))
   const back = k.Action({ id: 'back', label: '← Latest', letter: 'back', onPress: on.back })
 
@@ -227,7 +209,7 @@ export function WatchView(k: Kit, p: WatchProps) {
           <Box key="watch" flexDirection="column">
             <Box key="header" flexDirection="row" flexWrap="wrap" justifyContent="space-between" alignItems="center" columnGap={2} rowGap={1} paddingX={1}>
               <Box flexDirection="row" flexShrink={1} minWidth={0} columnGap={1} rowGap={1} alignItems="center" flexWrap={narrow ? 'wrap' : 'nowrap'}>
-                <Box key="status" flexShrink={0} width={!narrow ? COUNTS_CELLS : undefined}>
+                <Box key="status" flexShrink={0}>
                 {!r.checkedAt
                   ? <Text dimColor>not checked yet</Text>
                   : r.status === 'failed'
@@ -306,9 +288,6 @@ export function WatchView(k: Kit, p: WatchProps) {
       })}
 
       {r.errors.map(err => <Text key={`error:${err}`} dimColor wrap="truncate-end">{err}</Text>)}
-      {/* After everything it can cover, before the menu: a press on anything else closes the menu. */}
-      {dismiss(k, p.open, () => on.menu(p.open))}
-      {menus.get(p.open)}
     </Box>
   )
 }

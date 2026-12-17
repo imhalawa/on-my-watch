@@ -4,7 +4,7 @@ import type { Register } from 'claude-code'
 import { makeKit, type ColorRole, type Kit, type Tone } from './kit'
 import type { Part, Problem, PullRequest, Result } from '../types'
 import { RANKS, ROLE_OF, charted, day, entryKey, fromStart, nameOf, plural, priorityIcon, rankName, refreshed, short, sinceText, time, toneOfRank, when } from './views/format'
-import { PAGE, dismiss, pickMenu, refreshLine } from './views/shared'
+import { PAGE, refreshLine } from './views/shared'
 import { PrsView, SPANS, STATES } from './views/prs'
 import { HistoryView } from './views/history'
 import { VIEW_TOKENS } from './views/tokens'
@@ -20,8 +20,6 @@ const CONFIG_PANE = { id: 'on-my-watch-config', title: 'Config' } as const
 // A desktop app can start with a short PATH; these are where pup and gh usually live on macOS and Linux.
 const TOOL_DIRS = '/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin'
 
-// The dropdown whose menu is open, by id; empty for none.
-const openMenu = atom({ plugin: 'on-my-watch', key: 'openMenu' } as const, '')
 const result = atom({ plugin: 'on-my-watch', key: 'result' } as const, null)
 const running = atom({ plugin: 'on-my-watch', key: 'running' } as const, null)
 const runningSince = atom({ plugin: 'on-my-watch', key: 'runningSince' } as const, null)
@@ -219,7 +217,6 @@ async function saveSettings($: any, typed: Record<string, string>) {
 async function configView($: any, k: Kit, narrow = false) {
   const { Box, Text } = k
   const canType = !!k.Input
-  const open = await read($, openMenu)
   const dirtyDraft = await read($, configDraft)
   const doc = (dirtyDraft ?? (await read($, configDoc))) as any
   const readAt = await read($, configReadAt)
@@ -231,8 +228,8 @@ async function configView($: any, k: Kit, narrow = false) {
   const changes = await read($, settingsDraft)
   // The environments the config's queries already use, for the query form's dropdown.
   const environments = environmentList(doc)
-  const picker = (id: string, letter: string | undefined, options: readonly { value: string; label: string }[], value: string, set: (v: string) => unknown) =>
-    pick(k, $, open, id, options, value, set, letter)
+  const picker = (id: string, _letter: string | undefined, options: readonly { value: string; label: string }[], value: string, set: (v: string) => unknown) =>
+    pick(k, id, options, value, set)
 
   // A section: its icon and name, its actions at the right, then what it holds.
   const section = (key: string, icon: string, title: string, trailing: unknown, ...body: unknown[]) =>
@@ -370,7 +367,6 @@ async function configView($: any, k: Kit, narrow = false) {
   const errorLines = saveError ? saveError.split('\n') : []
   return (
     <Box flexDirection="column" rowGap={1} position="relative">
-      {dismiss(k, open, () => update($, openMenu, () => ''))}
       {section('file', 'log', 'Config file', saveBar,
         <Box key="config-file"><Text dimColor>~/.on-my-watch/config.json</Text></Box>,
         <Box key="config-counts" flexDirection="row" flexWrap="wrap" columnGap={2}>
@@ -857,9 +853,8 @@ export const register: Register = on => {
   on('ui.render', { component: 'Pane', requestId: PANES.watch.id }, async ($, e) => {
     const k = kitOf($.ui.resolve(e), e)
     const { Box, Text } = k
-    const open = await read($, openMenu)
-    const picker = (id: string, letter: string | undefined, options: readonly { value: string; label: string }[], value: string, set: (v: string) => unknown) =>
-      pick(k, $, open, id, options, value, set, letter)
+    const picker = (id: string, _letter: string | undefined, options: readonly { value: string; label: string }[], value: string, set: (v: string) => unknown) =>
+      pick(k, id, options, value, set)
     const latestRun = await read($, result)
     const busy = await read($, running)
     const view = await read($, watchView)
@@ -918,17 +913,16 @@ export const register: Register = on => {
       .map(o => (short ? { ...o, label: o.label.replace(/ minutes?$/, ' min').replace(/ hours?$/, ' h') } : o))
 
     return WatchView(k, {
-      r, archived: view === 'archived', open, busy, since, pausedAt, columns: (e.props as { bodyColumns?: number }).bodyColumns,
+      r, archived: view === 'archived', busy, since, pausedAt, columns: (e.props as { bodyColumns?: number }).bodyColumns,
       windows, window: await read($, watchWindow),
       priorities: priorityOptions, priority: chosenPriority, names: nameOptions, name: chosenName, envs: envOptions, env: chosenEnv,
       quiet: quietOnes,
       on: {
-        menu: id => update($, openMenu, o => (o === id ? '' : id)),
-        pick: (id, v) => Promise.all([update($, openMenu, () => ''),
+        pick: (id, v) => (
           id === 'window' ? update($, watchWindow, () => v).then(() => checkNow($, 'watch'))
             : id === 'priorities' ? update($, priorityFilter, () => v)
               : id === 'names' ? update($, nameFilter, () => v)
-                : update($, envFilter, () => v)]),
+                : update($, envFilter, () => v)),
         refresh: part => checkNow($, part),
         history: () => openHistory($),
         back: () => update($, watchView, () => 'latest'),
@@ -977,12 +971,8 @@ const LETTERS = {
 const kitOf = (ui: any, e: any) => makeKit(ui, e.surface, { columns: (e.props as { bodyColumns?: number }).bodyColumns ?? 100, letters: LETTERS, tokens: VIEW_TOKENS })
 
 // A dropdown: its trigger, and under it the menu while it is the one open. The terminal steps to the next value.
-function pick(k: Kit, $: any, open: string, id: string, options: readonly { value: string; label: string }[], value: string, set: (v: string) => unknown, letter?: string) {
-  return pickMenu(k, {
-    id, options, value, letter, open: open === id,
-    onToggle: () => update($, openMenu, o => (o === id ? '' : id)),
-    onPick: (v: string) => Promise.all([update($, openMenu, () => ''), set(v)]),
-  })
+function pick(k: Kit, id: string, options: readonly { value: string; label: string }[], value: string, set: (v: string) => unknown) {
+  return k.Dropdown({ id, options: [...options], value, onPick: set })
 }
 
 // A priority as people say it: High, Medium or Low, in its tone.

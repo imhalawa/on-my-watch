@@ -12,7 +12,7 @@ import type { TreeRowProps } from './types'
 
 const METRICS = {
   regular: { inset: 4, step: 40, lead: 8, col: 16, afterCol: 0, afterIcon: 0, chipGap: 0, chevronStop: 0, leafStop: 4 },
-  compact: { inset: 0, step: 24, lead: 0, col: 8, afterCol: 4, afterIcon: 6, chipGap: 4, chevronStop: 2, leafStop: 2 },
+  compact: { inset: 0, step: 32, lead: 0, col: 8, afterCol: 4, afterIcon: 6, chipGap: 4, chevronStop: 2, leafStop: 2 },
 }
 type Metrics = (typeof METRICS)['regular']
 const metrics = (p: TreeRowProps): Metrics => (p.compact ? METRICS.compact : METRICS.regular)
@@ -31,13 +31,20 @@ const space_ = spacer
 
 const bare = (p: TreeRowProps) => p.depth === 0 && !p.chevron && p.reserve?.chevron === false
 
-const chevron = (k: Surface, id: string, open: boolean, alt: string) => (
+// An 8px box on whole pixels, so the glyph lands on the same grid at every level and in both states.
+const compactChevron = (k: Surface, open: boolean, alt: string) => (
+  <k.Svg
+    source={`<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8" viewBox="0 0 8 8" fill="none" stroke="${k.tokens.ink.muted}" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><path d="${open ? 'M1 2.5L4 5.5L7 2.5' : 'M2.5 1L5.5 4L2.5 7'}"/></svg>`}
+    alt={alt} width={8} height={8} />
+)
+
+const chevron = (k: Surface, id: string, open: boolean, alt: string, compact?: boolean) => (
   <k.Box key={`chevron-icon:${id}`} position="absolute" top={0} bottom={0} left={0} right={0} alignItems="center" justifyContent="center">
-    <k.Svg
+    {compact ? compactChevron(k, open, alt) : <k.Svg
       source={open
         ? `<svg xmlns="http://www.w3.org/2000/svg" width="8" height="5" viewBox="0 0 8 5" fill="none" stroke="${k.tokens.ink.muted}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M0.8 0.8L4 4L7.2 0.8"/></svg>`
         : `<svg xmlns="http://www.w3.org/2000/svg" width="5" height="8" viewBox="0 0 5 8" fill="none" stroke="${k.tokens.ink.muted}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M0.8 0.8L4 4L0.8 7.2"/></svg>`}
-      alt={alt} width={open ? 8 : 5} height={open ? 5 : 8} />
+      alt={alt} width={open ? 8 : 5} height={open ? 5 : 8} />}
   </k.Box>
 )
 
@@ -71,13 +78,13 @@ function guides(k: Surface, p: TreeRowProps) {
 
 function lead(k: Surface, p: TreeRowProps) {
   const m = metrics(p)
-  const to = p.depth === 0 ? colX(m, 0) : p.chevron ? colX(m, p.depth) - m.chevronStop : iconX(m, p.depth) - m.leafStop
-  const from = p.depth === 0 ? to : lineX(m, p.depth - 1) - 0.5
+  const from = p.depth === 0 ? colX(m, 0) : lineX(m, p.depth - 1) - 0.5
+  const to = p.depth === 0 ? from : p.chevron ? colX(m, p.depth) - m.chevronStop : iconX(m, p.depth) - m.leafStop
   const w = to - from
   return (
     <k.Box key={`elbow-row:${p.id}`} flexDirection="row" alignItems="center" height={ROW} flexShrink={0}>
       {space_(k, `indent:${p.id}`, from)}
-      {p.depth > 0 && <k.Svg key={`elbow:${p.id}`} source={`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="1"><path d="M0 0.5H${w}" stroke="${k.tokens.ink.muted}" stroke-width="${k.tokens.size.rule}" fill="none" shape-rendering="crispEdges"/></svg>`} alt="" width={w} height={1} />}
+      {w > 0 && <k.Svg key={`elbow:${p.id}`} source={`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="1"><path d="M0 0.5H${w}" stroke="${k.tokens.ink.muted}" stroke-width="${k.tokens.size.rule}" fill="none" shape-rendering="crispEdges"/></svg>`} alt="" width={w} height={1} />}
       {!bare(p) && (p.chevron ? colX(m, p.depth) : iconX(m, p.depth)) - to > 0 && space_(k, `chevron:${p.id}`, (p.chevron ? colX(m, p.depth) : iconX(m, p.depth)) - to)}
     </k.Box>
   )
@@ -113,7 +120,7 @@ export function desktop(k: Surface, p: TreeRowProps) {
         {lead(k, p)}
         {p.chevron && <k.Box key={`chevron-col:${p.id}`} height={ROW} flexShrink={0} position="relative" alignItems="center" justifyContent="center">
           {space_(k, `chevron-width:${p.id}`, m.col)}
-          {chevron(k, p.id, p.chevron.open, '')}
+          {chevron(k, p.id, p.chevron.open, '', p.compact)}
           <k.Box key={`chevron-press:${p.id}`} position="absolute" top={0} bottom={0} left={0} right={0} alignItems="center" justifyContent={p.compact && p.depth === 0 ? 'flex-start' : 'center'}>
             <k.Box key={`chevron-target:${p.id}`} height={ROW} flexShrink={0} position="relative">
               {space_(k, `chevron-width:${p.id}:target`, TARGET)}

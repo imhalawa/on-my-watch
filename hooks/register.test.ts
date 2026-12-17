@@ -349,15 +349,14 @@ const textOf = (node: any): string => (typeof node === 'string' ? node : (node.c
 
 const ROW = (label: string, card = 'API', service = 'Checkout', env = 'Production') => `q:card:${card}:${service}:${label}@${env}`
 // Pick a dropdown's option: open it, press the option.
-const choose = async (ui: any, id: string, value: string) => { await ui.press({ key: id }); await ui.press({ key: `pick:${id}:${value}` }) }
-// A dropdown's option labels: open it, read them, close it.
-const optionsOf = async (ui: any, id: string) => {
-  await ui.press({ key: id })
-  const labels = (await ui.findAll({ type: 'Button' })).filter((b: any) => String(b.props.key).startsWith(`pick:${id}:`)).map((b: any) => b.props.label)
-  await ui.press({ key: id })
-  return labels
+// The host draws a dropdown as a Select: pick by its value; its options and the shown label come from its props.
+const choose = async (ui: any, id: string, value: string) => { await ui.select({ key: `dropdown:${id}`, value }) }
+const selectOf = async (ui: any, id: string) => (await ui.findAll({ type: 'Select' })).find((n: any) => n.key === `dropdown:${id}`)
+const optionsOf = async (ui: any, id: string) => (await selectOf(ui, id)).props.options.map((o: any) => o.label)
+const labelOf = async (ui: any, key: string) => {
+  const node = await selectOf(ui, key)
+  return node ? node.props.options.find((o: any) => o.value === node.props.value)?.label : (await ui.findAll({ key }))[0].props.label
 }
-const labelOf = async (ui: any, key: string) => (await ui.findAll({ key }))[0].props.label
 // Whether a chip, switcher option or action is drawn in the accent: the chosen one.
 // A control draws its outline on the Box around its invisible press Button: the chip, the switcher option or the action.
 // Off is the strong border; the chosen one takes the accent.
@@ -398,7 +397,7 @@ test('medium, a row keeps its chart and since under the label', async ($, on) =>
 })
 test('the window is chosen in the header; three filters stay below, named short when narrow', async ($, on) => {
   const { ui: wide } = await mounted($, on, { ...RESULT, window: '15m' }, at(120), { window: '1h' })
-  expect((await wide.findAll({ key: 'header' }))[0].children.flat(9).some((c: any) => JSON.stringify(c ?? '').includes('"window"'))).toBe(true)
+  expect((await wide.findAll({ key: 'header' }))[0].children.flat(9).some((c: any) => JSON.stringify(c ?? '').includes('dropdown:window'))).toBe(true)
   // At every width the three filters take a row of their own, in slots of fixed width so a menu opens under its trigger.
   expect((await wide.findAll({ key: 'filters' }))[0].children.filter(Boolean)).toHaveLength(3)
   // The config's own window, not the last run's: that run may have checked another window picked earlier.
@@ -1129,12 +1128,3 @@ test('the panes read the newest runs each minute only within panesSchedule, and 
   expect(latest()).toBe(before + 1)
 })
 
-test('pressing anywhere outside an open dropdown closes it', async ($, on) => {
-  const { ui } = await mounted($, on, RESULT, PANE)
-  expect(await ui.find({ key: 'dismiss-button' })).toBeUndefined()
-  await ui.press({ key: 'priorities' })
-  expect(await ui.find({ key: 'pick:priorities:High' })).toBeDefined()
-  await ui.press({ key: 'dismiss-button' })
-  expect(await ui.find({ key: 'pick:priorities:High' })).toBeUndefined()
-  expect(await ui.find({ key: 'dismiss-button' })).toBeUndefined()
-})
