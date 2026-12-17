@@ -2,10 +2,13 @@ import type { Surface } from '../surface'
 
 export const FILLER = Array(100).fill('\u00a0').join(' ')
 
-// Back to the press target of v0.28.3, which the owner found near perfect: the Button sits directly in the clipped target. The box twice
-// the target (v0.28.4) drew the hover background half a control too low in the app.
+// The host drops `fill`: a Button is as big as its Text, and it draws "…" at the right end of any Text that overflows its box. The Text sits
+// in a box twice the target, inside the clipped target, so that "…" falls outside what shows. The Button is pinned to the box's top left:
+// left to centre in the box, its hover background would sit half a control too low.
 export const reach = (k: Surface, key: string, buttonProps: Record<string, unknown>) => (
-  <k.Button key={key} plain fill {...buttonProps}><k.Text color="transparent" wrap="wrap">{FILLER}</k.Text></k.Button>
+  <k.Box key={`press-reach:${key}`} position="absolute" top={0} left={0} width="200%" height="200%" overflow="hidden" flexDirection="row" alignItems="flex-start" justifyContent="flex-start">
+    <k.Button key={key} plain fill {...buttonProps}><k.Text color="transparent" wrap="wrap">{FILLER}</k.Text></k.Button>
+  </k.Box>
 )
 
 export function press(k: Surface, key: string, buttonProps: Record<string, unknown>, content: any, extra: Record<string, unknown> = {}) {
