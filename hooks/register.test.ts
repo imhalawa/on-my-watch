@@ -222,7 +222,11 @@ test('every priority level is named on its row; the header counts only the urgen
   expect(counted.match(/\d+ (High|Medium|Low|P4|P5) services?/g)).toEqual(['1 High service', '1 Medium service'])
   // Every priority is named on its row, so none is told apart by colour alone.
   const alts: string[] = []
-  const walk = (n: any) => { if (n?.props?.alt && / priority$/.test(String(n.props.alt))) alts.push(String(n.props.alt)); (n?.children ?? []).forEach(walk) }
+  const shapes = new Set<string>()
+  const walk = (n: any) => {
+    if (n?.props?.alt && / priority$/.test(String(n.props.alt))) { alts.push(String(n.props.alt)); shapes.add(String(n.props.source).replace(/(stroke|fill)="#[0-9A-Fa-f]{6}"/g, '')) }
+    ;(n?.children ?? []).forEach(walk)
+  }
   for (const row of await ui.findAll({ type: 'Box' })) if (/^q:/.test(String((row as any).key))) walk(row)
   expect(alts.map(a => a.replace(/^\w+, /, '')).sort()).toEqual(['High priority', 'Low priority', 'Medium priority', 'P4 priority', 'P5 priority'])
 })
@@ -363,9 +367,9 @@ const lit = async (ui: any, key: string) => {
   throw new Error(`no control drawn for ${key}`)
 }
 
-test('every width leads a row with its type, in the priority colour, named with its priority', async ($, on) => {
+test('every width leads a row with its type icon, then the priority as bars', async ($, on) => {
   const { ui: first } = await mounted($, on, RESULT, at(120))
-  const typeAlts = async (ui: any) => svgAlts((await ui.findAll({ key: ROW('Error logs') }))[0]).filter(a => /^logs, \w+ priority$/.test(a))
+  const typeAlts = async (ui: any) => svgAlts((await ui.findAll({ key: ROW('Error logs') }))[0]).filter(a => a === 'logs')
   expect(await typeAlts(first)).toHaveLength(1)
   await first.unmount()
   for (const columns of [80, 40]) {
@@ -388,7 +392,8 @@ test('medium, a row keeps its chart and since under the label', async ($, on) =>
   const row = (await ui.findAll({ key: ROW('Error logs') }))[0]
   expect(textOf(row)).toContain('since')
   expect(svgAlts(row)).toContain('Error logs over the last 4 runs')
-  expect(svgAlts(row).some(a => /^logs, \w+ priority$/.test(a))).toBe(true)
+  expect(svgAlts(row)).toContain('logs')
+  expect(svgAlts(row).some(a => / priority$/.test(a))).toBe(true)
 })
 test('the window is chosen in the header; three filters stay below, named short when narrow', async ($, on) => {
   const { ui: wide } = await mounted($, on, { ...RESULT, window: '15m' }, at(120), { window: '1h' })

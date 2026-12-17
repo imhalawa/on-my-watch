@@ -1,7 +1,7 @@
 // Compositions several panes share: parts of the kit put together, nothing host-specific.
 import type { Kit } from '../kit'
 import type { Part } from '../../types'
-import { ROLE_OF, iconOfRank, plural, rankName, time, toneOfRank } from './format'
+import { LEVELS, ROLE_OF, filledOf, plural, rankName, time, toneOfRank } from './format'
 
 export type Opt = { value: string; label: string }
 
@@ -11,10 +11,14 @@ export function pickMenu(k: Kit, p: { id: string; options: readonly Opt[]; value
   return <k.Box key={`menu:${p.id}`} position="relative" flexShrink={0}>{d.trigger}{d.menu}</k.Box>
 }
 
-// A count of failing services: the priority's own icon in its tone; the words go to screen readers and the terminal.
+// A priority drawn as bars, the most urgent with all filled, in its tone: shape and colour say it, the name goes to screen readers.
+export function level(k: Kit, id: string, rank: number | null | undefined, alt: string) {
+  return k.Level({ id, filled: filledOf(rank), of: LEVELS, role: ROLE_OF[toneOfRank(rank)], alt })
+}
+
+// A count of failing services: the priority's bars; the words go to screen readers and the terminal.
 export function serviceCount(k: Kit, rank: number | null, n: number) {
-  const name = rankName(rank)
-  return k.Icon({ id: `services:${rank}`, name: iconOfRank(rank), role: ROLE_OF[toneOfRank(rank)], alt: plural(n, `${name} service`), glyph: name })
+  return level(k, `services:${rank}`, rank, plural(n, `${rankName(rank)} service`))
 }
 
 // A paused schedule, said in a pane's header: resuming it is in Config.

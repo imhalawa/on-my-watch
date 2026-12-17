@@ -2,8 +2,8 @@
 // plain data, so the pane and Veneer's Storybook draw the same thing.
 import type { Kit } from '../kit'
 import type { Part, Problem, Result } from '../../types'
-import { RANKS, ROLE_OF, charted, entryKey, fromStart, iconOfRank, nameOf, plural, refreshed, sinceText, spanText, time, toneOfRank, when } from './format'
-import { type Opt, dismiss, pausedNote, pickMenu, refreshLine, serviceCount } from './shared'
+import { RANKS, ROLE_OF, charted, entryKey, fromStart, nameOf, plural, refreshed, sinceText, spanText, time, toneOfRank, when } from './format'
+import { type Opt, dismiss, level, pausedNote, pickMenu, refreshLine, serviceCount } from './shared'
 
 export type WatchProps = {
   /** The run to draw, already narrowed by the filters. */
@@ -62,6 +62,7 @@ export function queryRow(k: Kit, card: string, p: Problem, look: { narrow: boole
     : p.raw > t.previous ? ['↑', color.text] as const : p.raw < t.previous ? ['↓', color.success] as const : ['→', color.muted] as const
   const since = sinceText(p)
   // The environment first, in a column of its own width, so it lines up down every card.
+  const bars = <k.Box key={`level:${key}`} flexShrink={0}>{level(k, `level:${key}`, p.priority, `${nameOf(p)} priority`)}</k.Box>
   const envCell = <k.Box key={`env:${key}`} width={look.wide ? ENV_CELLS : undefined} flexShrink={look.tight ? 1 : 0} minWidth={0}><k.Text dimColor wrap="truncate-end">{p.env}</k.Text></k.Box>
   // One slot for the chart or `new`, so the words after it start at the same x on every row.
   const trend = (
@@ -81,11 +82,11 @@ export function queryRow(k: Kit, card: string, p: Problem, look: { narrow: boole
   const arrow = moved && <k.Text key={`moved:${key}`} color={moved[1]}>{moved[0]}</k.Text>
   const detail = look.tight ? (
     <k.Box key={`detail:${key}`} flexDirection="column">
-      <k.Box key={`detail-a:${key}`} flexDirection="row" columnGap={1} alignItems="center">{envCell}{over}</k.Box>
+      <k.Box key={`detail-a:${key}`} flexDirection="row" columnGap={1} alignItems="center">{bars}{envCell}{over}</k.Box>
       <k.Box key={`detail-b:${key}`} flexDirection="row" columnGap={1} alignItems="center">{trend}{sinceSlot}{arrow}</k.Box>
     </k.Box>
   ) : (
-    <k.Box key={`detail:${key}`} flexDirection="row" columnGap={look.narrow ? 1 : 2} alignItems="center">{envCell}{trend}{over}{sinceSlot}{arrow}</k.Box>
+    <k.Box key={`detail:${key}`} flexDirection="row" columnGap={look.narrow ? 1 : 2} alignItems="center">{bars}{envCell}{trend}{over}{sinceSlot}{arrow}</k.Box>
   )
   const bell = p.notify === false
     ? k.Icon({ id: `quiet:${key}`, name: 'bell-off', alt: 'notifications off in the config', glyph: 'quiet', layout: { paddingX: 'xs' } })
@@ -93,7 +94,7 @@ export function queryRow(k: Kit, card: string, p: Problem, look: { narrow: boole
   return k.TreeRow({
     id: `q:${key}`, name: p.label, depth: 0, selected: false,
     // `leading` is a 16px status icon in TreeRow: each priority has its own shape, so colour is never the only cue, and its name is the icon's alt.
-    leading: k.Icon({ id: `type:${key}`, name: p.source === 'logs' ? 'log' : p.source, role: ROLE_OF[tone], alt: `${p.source}, ${nameOf(p)} priority`, glyph: '' }),
+    leading: k.Icon({ id: `type:${key}`, name: p.source === 'logs' ? 'log' : p.source, role: ROLE_OF[tone], alt: p.source, glyph: '' }),
     ref: { text: p.value, href: p.link, onOpen: on.open },
     // Wide: one line, with a fixed name column so the environment, chart and since start at the same x on every row.
     // Medium and narrow: the detail goes under the name, where it can't be cut or push the name into a wrap.
@@ -108,7 +109,7 @@ export function WatchView(k: Kit, p: WatchProps) {
   const { r, on } = p
   const narrow = k.breakpoint === 'narrow'
   // A side pane of about 28 columns: the detail takes two lines so the since and the threshold stay whole.
-  const tight = narrow && (p.columns ?? (k as unknown as { columns?: number }).columns ?? 100) < TIGHT_COLUMNS
+  const tight = narrow && (p.columns ?? k.columns) < TIGHT_COLUMNS
   // Wide rows also say since when and what they read; below that the label keeps the room.
   const wide = k.breakpoint === 'wide'
   const picker = (id: string, letter: string, options: Opt[], value: string) =>
@@ -206,9 +207,10 @@ export function WatchView(k: Kit, p: WatchProps) {
                 <Box key={`svc:${id}:${service}`} flexDirection="column">
                   {gap(k, `svc-gap:${id}:${service}`)}
                   {service && <Text key={`svc-name:${id}:${service}`} dimColor wrap="truncate-end">{service}</Text>}
-                  {list.filter(q => (q.service ?? '') === service).map(q => (
+                  {list.filter(q => (q.service ?? '') === service).map((q, at) => (
                     <Box key={`slot:${id}:${service}:${q.label}@${q.env}`} flexDirection="column">
                       {gap(k, `row-gap:${id}:${service}:${q.label}@${q.env}`)}
+                      {at > 0 && <>{k.Divider({ id: `row-rule:${id}:${service}:${q.label}@${q.env}`, direction: 'horizontal', variant: 'dashed', tone: 'dim' })}{gap(k, `row-rule-gap:${id}:${service}:${q.label}@${q.env}`)}</>}
                       {queryRow(k, `${id}:${service}`, q, { narrow, wide, tight, off: p.quiet.includes(entryKey(q)) }, on)}
                     </Box>
                   ))}

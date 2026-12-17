@@ -7,6 +7,9 @@ export const PRIORITY_NAMES = ['High', 'Medium', 'Low']
 
 // Datadog's monitor priorities run P1 (highest) to P5 (lowest); the first three have names, P4 and P5 show as `P4`, `P5`.
 export const RANKS = [1, 2, 3, 4, 5] as const
+// How many levels the scale has: a priority is shown as bars, the most urgent with all of them filled.
+export const LEVELS = RANKS.length
+export const filledOf = (rank?: number | null) => (rank == null ? 0 : Math.max(0, Math.min(LEVELS, LEVELS - rank + 1)))
 // A priority's tone, by rank: High is danger, Medium warning, the rest muted. The shape tells them apart, never the colour alone.
 export const toneOfRank = (rank?: number | null): Tone => (rank === 1 ? 'danger' : rank === 2 ? 'warning' : 'muted')
 // A priority's icon, by rank: a different shape for each, none included.
