@@ -42,7 +42,7 @@ const ENV_CELLS = 18
 // The name column, in cells: the value, label and alert line.
 const NAME_CELLS = 28
 const ALERT_CELLS = 10
-const TIGHT_COLUMNS = 44
+const TIGHT_COLUMNS = 32
 const TREND_CELLS = 13
 const SINCE_CELLS = 13
 
@@ -84,15 +84,15 @@ export function queryRow(k: Kit, card: string, p: Problem, look: { narrow: boole
     ? k.Icon({ id: `quiet:${key}`, name: 'bell-off', alt: 'notifications off in the config', glyph: 'quiet', layout: { paddingX: 'xs' } })
     : k.IconButton({ id: `bell:${entryKey(p)}`, icon: look.off ? 'bell-off' : 'bell', role: look.off ? 'muted' : 'success', alt: look.off ? 'notifications off' : 'notifications on', onPress: () => on.toggle(p) })
   const actions = <k.Box key={`actions:${key}`} flexDirection="row" columnGap={1} alignItems="center">{bell}{k.IconButton({ id: `inv:${entryKey(p)}`, icon: 'investigate', role: 'info', alt: 'Investigate', onPress: () => on.investigate(p) })}</k.Box>
-  const detail = look.tight ? (
-    <k.Box key={`detail:${key}`} flexDirection="column">
-      <k.Box key={`detail-a:${key}`} flexDirection="row" columnGap={1} alignItems="center">{bars}{envCell}</k.Box>
-      <k.Box key={`detail-b:${key}`} flexDirection="row" columnGap={2} alignItems="center">{trend}{actions}</k.Box>
-      <k.Box key={`detail-c:${key}`} flexDirection="row" columnGap={1} alignItems="center">{over}{arrow}</k.Box>
-      {since && <k.Box key={`detail-d:${key}`} flexDirection="row" alignItems="center">{sinceSlot}</k.Box>}
+  // Medium and wide have the room for one line. Narrower, the pieces flow and wrap where the width ends, so nothing is cut and no
+  // column stays empty; in a side pane the buttons are the last piece of the flow instead of a column of their own.
+  const flowing = look.narrow || look.tight
+  const detail = flowing ? (
+    <k.Box key={`detail:${key}`} flexDirection="row" flexWrap="wrap" columnGap={1} alignItems="center">
+      {bars}{envCell}{trend}<k.Box key={`over-arrow:${key}`} flexDirection="row" columnGap={1} flexShrink={0}>{over}{arrow}</k.Box>{sinceSlot}{look.tight && actions}
     </k.Box>
   ) : (
-    <k.Box key={`detail:${key}`} flexDirection="row" columnGap={look.narrow ? 1 : 2} alignItems="center">{bars}{envCell}{trend}{over}{sinceSlot}{arrow}</k.Box>
+    <k.Box key={`detail:${key}`} flexDirection="row" columnGap={2} alignItems="center">{bars}{envCell}{trend}{over}{sinceSlot}{arrow}</k.Box>
   )
   return k.TreeRow({
     id: `q:${key}`, name: p.label, depth: 0, selected: false,
