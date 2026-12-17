@@ -52,7 +52,7 @@ export function queryRow(k: Kit, card: string, p: Problem, look: { narrow: boole
       {t?.isNew && k.Tag({ id: `new:${key}`, text: 'new', tone: 'info', emphasis: 'plain' })}
       {charted(p) && k.Sparkline({
         id: `spark:${key}`, values: fromStart(t!.values), role: ROLE_OF[tone],
-        alt: `${p.label} over the last ${plural(t!.values.length, 'run')}`, width: look.narrow ? undefined : 120,
+        alt: `${p.label} over the last ${plural(t!.values.length, 'run')}`, width: look.narrow ? undefined : 96, height: 16,
       })}
       {since && <k.Text key={`since:${key}`} dimColor wrap="truncate-end">{since}</k.Text>}
       {moved && <k.Text key={`moved:${key}`} color={moved[1]}>{moved[0]}</k.Text>}
@@ -67,7 +67,7 @@ export function queryRow(k: Kit, card: string, p: Problem, look: { narrow: boole
     leading: k.Icon({ id: `priority:${key}`, name: 'dot', role: ROLE_OF[tone], alt: `${nameOf(p)} priority`, glyph: '' }),
     ref: { text: p.value, href: p.link, onOpen: on.open },
     count: [nameOf(p), p.alert].filter(Boolean).join(', '),
-    detail: detail || undefined,
+    detail: detail || undefined, detailInline: true,
     reveal: { pinned: true, children: <k.Box key={`actions:${key}`} flexDirection="row" columnGap={1} alignItems="center">{bell}{k.IconButton({ id: `inv:${entryKey(p)}`, icon: 'investigate', alt: 'Investigate', onPress: () => on.investigate(p) })}</k.Box> },
   })
 }

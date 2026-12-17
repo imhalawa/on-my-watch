@@ -22,6 +22,8 @@ export type TreeRowProps = {
   leading?: any
   /** A second line under the name: why it failed. */
   detail?: any
+  /** Draw `detail` on the name's line, after the name, instead of under it. A narrow pane still puts it under the name. */
+  detailInline?: boolean
   /** A time or count, right-aligned in a fixed column; left out when narrow. */
   meta?: string
   /** An action shown on hover, or always when pinned. */

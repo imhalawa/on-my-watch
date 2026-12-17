@@ -24,6 +24,7 @@ function trunkBelow(p: TreeRowProps) {
 export function terminal(k: Surface, p: TreeRowProps) {
   const { color, space, type } = k.tokens
   const scope = scopeOf(p.id)
+  const inline = !!p.detail && !!p.detailInline && k.breakpoint !== 'narrow'
   return (
     <k.Box key={p.id} flexDirection="column" position="relative" overflow="hidden" hover={{ scope }}>
       <k.Box key={`line:${p.id}`} flexDirection="row" alignItems="center" columnGap={space.gap} paddingLeft={p.depth === 0 ? 0 : undefined}>
@@ -42,11 +43,12 @@ export function terminal(k: Surface, p: TreeRowProps) {
           : <k.Text color={p.selected ? color.accent : undefined} wrap="truncate-end">{p.name}</k.Text>,
       })}
       {nameTail(k, p)}
+      {inline && <k.Box key={`detail-inline:${p.id}`} flexShrink={1} minWidth={0} paddingLeft={space.gap}>{p.detail}</k.Box>}
       <k.Box key={`spacer:${p.id}`} flexGrow={1} />
       {k.breakpoint !== 'narrow' && p.meta !== undefined && Cell(k, { id: `meta:${p.id}`, children: <k.Text {...type.meta} wrap="truncate-end">{p.meta}</k.Text> })}
       {p.reveal && Hoverable(k, { id: `reveal:${p.id}`, scope, pinned: p.reveal.pinned, children: p.reveal.children })}
       </k.Box>
-      {p.detail && (
+      {p.detail && !inline && (
         <k.Box key={`detail:${p.id}`} flexDirection="row">
           <k.Text key={`detail-trunk:${p.id}`} color={color.muted}>{trunkBelow(p)}</k.Text>
           <k.Box key={`detail-body:${p.id}`} minWidth={0} paddingLeft={p.depth === 0 ? 3 : p.chevron ? 2 : 1}>{p.detail}</k.Box>

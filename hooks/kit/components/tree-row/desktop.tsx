@@ -89,6 +89,7 @@ export function desktop(k: Surface, p: TreeRowProps) {
   const { color, space, type } = k.tokens
   const scope = scopeOf(p.id)
   const narrow = k.breakpoint === 'narrow'
+  const inline = !!p.detail && !!p.detailInline && !narrow
   return (
     <k.Box key={p.id} flexDirection="column" flexShrink={0} position="relative" overflow="hidden" hover={{ scope }}>
       {guides(k, p)}
@@ -111,7 +112,7 @@ export function desktop(k: Surface, p: TreeRowProps) {
         {p.leading && <k.Box key={`leading:${p.id}`} height={ROW} flexShrink={0} alignItems="center">{p.leading}</k.Box>}
       </k.Box>
       {p.ref && padded(k, `ref:${p.id}`, refLink(k, p), { flexShrink: 0 })}
-      <k.Box key={`name:${p.id}`} flexShrink={1} flexGrow={1} minWidth={0}>
+      <k.Box key={`name:${p.id}`} flexShrink={1} flexGrow={inline ? 0 : 1} minWidth={0}>
         {(() => {
           const label = (
             <k.Box key={`label:${p.id}`} flexDirection="row" flexWrap="wrap" alignItems="center" columnGap={space.gap}>
@@ -125,6 +126,7 @@ export function desktop(k: Surface, p: TreeRowProps) {
             : body
         })()}
       </k.Box>
+      {inline && <k.Box key={`detail-inline:${p.id}`} height={ROW} flexShrink={1} flexGrow={1} minWidth={0} flexDirection="row" alignItems="center">{p.detail}</k.Box>}
       {!narrow && (
         padded(k, `meta:${p.id}`, <k.Box key={`meta:${p.id}`} justifyContent="flex-end">{p.meta !== undefined && <k.Text {...type.meta} wrap="truncate-end">{p.meta}</k.Text>}</k.Box>, { width: TIME, flexShrink: 0 })
       )}
@@ -132,13 +134,13 @@ export function desktop(k: Surface, p: TreeRowProps) {
         {p.reveal && Hoverable(k, { id: `reveal:${p.id}`, scope, pinned: p.reveal.pinned || p.selected, children: p.reveal.children })}
       </k.Box>
       </k.Box>
-      {p.detail && (
+      {p.detail && !inline && (
         <k.Box key={`detail:${p.id}`} flexDirection="row" minWidth={0} paddingRight={SLOT}>
           {space_(k, `detail-indent:${p.id}`, INSET + PITCH * p.depth + CHEVRON + GAP + 16)}
           <k.Box key={`detail-body:${p.id}`} minWidth={0} flexShrink={1} paddingLeft={space.gap}>{p.detail}</k.Box>
         </k.Box>
       )}
-      {p.detail && (
+      {p.detail && !inline && (
         <k.Box key={`detail-end:${p.id}`} height={PAD} flexShrink={0} />
       )}
     </k.Box>
