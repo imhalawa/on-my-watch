@@ -182,7 +182,7 @@ export function WatchView(k: Kit, p: WatchProps) {
   cards.sort((a, b) => rank(a[0]!) - rank(b[0]!) || a[0]!.name.localeCompare(b[0]!.name))
 
   return (
-    <Box flexDirection="column" position="relative" marginX={-2}>
+    <Box flexDirection="column" position="relative">
       {dismiss(k, p.open, () => on.menu(p.open))}
       {r.setup?.filter(s => s.tool === 'pup').map(s => (
         <Box key={`setup:${s.tool}`} flexDirection="row" flexWrap="wrap" columnGap={2} alignItems="center">
