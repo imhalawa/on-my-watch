@@ -86,9 +86,15 @@ function lead(k: Surface, p: TreeRowProps) {
 function refTarget(k: Surface, p: TreeRowProps) {
   const open = p.ref?.onOpen
   const text = open ? keyText(k, p) : refInline(k, p)
-  const target = <k.Box key={`ref-target:${p.id}`} height={ROW} flexDirection="row" alignItems="center">{text}</k.Box>
+  const scope = scopeOf(`ref:${p.id}`)
+  const hovered = k.can.hover && (
+    <k.Box key={`ref-hover:${p.id}`} position="absolute" top={0} bottom={0} left={0} right={0} flexDirection="row" alignItems="center" backgroundColor={k.tokens.color.bar} display="none" hover={{ scope, display: 'flex' }}>
+      {keyText(k, p, `ref-hover-text:${p.id}`)}
+    </k.Box>
+  )
+  const target = <k.Box key={`ref-target:${p.id}`} height={ROW} flexDirection="row" alignItems="center" position="relative">{text}{open && hovered}</k.Box>
   if (!open) return target
-  return press(k, `ref:${p.id}`, { label: p.ref!.text, onPress: () => open(p.ref!.href) }, target)
+  return press(k, `ref:${p.id}`, { label: p.ref!.text, onPress: () => open(p.ref!.href) }, target, k.can.hover ? { hover: { scope } } : {})
 }
 
 export function desktop(k: Surface, p: TreeRowProps) {
