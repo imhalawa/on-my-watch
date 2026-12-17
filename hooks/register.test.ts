@@ -405,7 +405,7 @@ test('the window is chosen in the header; three filters stay below, named short 
   // The config's own window, not the last run's: that run may have checked another window picked earlier.
   expect(await optionsOf(wide, 'window')).toContain('Config: last hour')
   await wide.unmount()
-  const medium = await $.ui.mount(at(80))
+  const medium = await $.ui.mount(at(66))
   expect((await medium.findAll({ key: 'filters' }))[0].children.filter(Boolean)).toHaveLength(3)
   await medium.unmount()
   const narrow = await $.ui.mount(at(40))

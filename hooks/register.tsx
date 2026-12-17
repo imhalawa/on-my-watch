@@ -984,9 +984,11 @@ export const register: Register = on => {
     const quietOnes = await read($, quietEntries)
     // The config's choices; before the config is read, those this run found.
     const listed = <T,>(fromConfig: T[], found: T[]) => (fromConfig.length ? fromConfig : [...new Set(found)])
-    const priorityOptions = [{ value: '', label: narrow ? 'Priority' : 'All priorities' }, ...listed(known.priorities, named.map(nameOf)).map(p => ({ value: p, label: p }))]
-    const nameOptions = [{ value: '', label: narrow ? 'Repo' : 'All repositories' }, ...listed(known.names, named.map(p => p.name)).map(n => ({ value: n, label: n }))]
-    const envOptions = [{ value: '', label: narrow ? 'Env' : 'All environments' }, ...listed(known.envs, named.map(p => p.env)).map(n => ({ value: n, label: n }))]
+    // Below wide the three filters share the header's row, so their "all" entries are one word.
+    const short = !wide
+    const priorityOptions = [{ value: '', label: short ? 'Priority' : 'All priorities' }, ...listed(known.priorities, named.map(nameOf)).map(p => ({ value: p, label: p }))]
+    const nameOptions = [{ value: '', label: short ? 'Repo' : 'All repositories' }, ...listed(known.names, named.map(p => p.name)).map(n => ({ value: n, label: n }))]
+    const envOptions = [{ value: '', label: short ? 'Env' : 'All environments' }, ...listed(known.envs, named.map(p => p.env)).map(n => ({ value: n, label: n }))]
 
     const pausedAt = (await read($, scheduleState))?.paused
     // The window is picked in the header, so the filters fit one line; picking one checks it right away.

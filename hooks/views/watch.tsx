@@ -47,6 +47,8 @@ const INLINE_COLUMNS = 72
 const ALERT_CELLS = 6
 const MEDIUM_ENV_CELLS = 6
 const WARN_AT = 0.8
+// The chart below medium, in px: also the width the `new` tag's slot keeps, so the columns after it stay put.
+const CHART_SMALL = 48
 const TIGHT_COLUMNS = 32
 const TREND_CELLS = 13
 const SINCE_CELLS = 11
@@ -74,8 +76,8 @@ export function queryRow(k: Kit, card: string, p: Problem, look: { narrow: boole
   const envCell = <k.Box key={`env:${key}`} width={look.wide ? ENV_CELLS : MEDIUM_ENV_CELLS} flexShrink={look.tight ? 1 : 0} minWidth={0}><k.Text dimColor wrap="truncate-end">{p.env}</k.Text></k.Box>
   // One slot for the chart or `new`, so the words after it start at the same x on every row.
   const trend = (
-    <k.Box key={`trend:${key}`} width={flowing ? undefined : look.wide ? TREND_CELLS : MEDIUM_TREND_CELLS} flexShrink={0} flexDirection="row" alignItems="center">
-      {t?.isNew && k.Tag({ id: `new:${key}`, text: 'new', tone: 'info', emphasis: 'plain' })}
+    <k.Box key={`trend:${key}`} width={look.tight || look.narrow ? CHART_SMALL / 8 : look.wide ? TREND_CELLS : MEDIUM_TREND_CELLS} flexShrink={0} flexDirection="row" alignItems="center">
+      {t?.isNew && k.Tag({ id: `new:${key}`, text: 'new', tone: 'muted', emphasis: 'plain' })}
       {/* On a panel and 24px tall, so a small rise still reads against the threshold line. */}
       {charted(p) && <k.Box key={`chart:${key}`} flexShrink={0} backgroundColor={color.panel}>{k.Sparkline({
         id: `spark:${key}`, values: fromStart(t!.values), role: p.threshold == null ? 'text' : 'success',
@@ -84,7 +86,7 @@ export function queryRow(k: Kit, card: string, p: Problem, look: { narrow: boole
         domain: p.threshold == null ? undefined : [0, Math.max(p.threshold * 1.5, ...t!.values)],
         // Normal under 80% of the line, a warning from there, an error past it: the colour says how close the run got.
         zones: p.threshold == null ? undefined : [{ from: p.threshold * WARN_AT, role: 'warning' }, { from: p.threshold, role: 'danger' }],
-        alt: `${p.label} over the last ${plural(t!.values.length, 'run')}`, width: look.tight ? 56 : look.narrow ? 40 : look.wide ? 96 : 72, height: 24,
+        alt: `${p.label} over the last ${plural(t!.values.length, 'run')}`, width: flowing ? CHART_SMALL : look.wide ? 96 : 72, height: 24,
       })}</k.Box>}
     </k.Box>
   )
@@ -96,7 +98,7 @@ export function queryRow(k: Kit, card: string, p: Problem, look: { narrow: boole
     ? k.Icon({ id: `quiet:${key}`, name: 'bell-off', alt: 'notifications off in the config', glyph: 'quiet', layout: { paddingX: 'xs' } })
     : k.IconButton({ id: `bell:${entryKey(p)}`, icon: look.off ? 'bell-off' : 'bell', role: look.off ? 'muted' : 'info', alt: look.off ? 'notifications off' : 'notifications on', onPress: () => on.toggle(p) })
   const actions = <k.Box key={`actions:${key}`} flexDirection="row" columnGap={1} alignItems="center">{bell}{k.IconButton({ id: `inv:${entryKey(p)}`, icon: 'investigate', role: 'info', alt: 'Investigate', onPress: () => on.investigate(p) })}</k.Box>
-  const overArrow = <k.Box key={`over-arrow:${key}`} width={flowing ? undefined : ALERT_CELLS + 2} flexDirection="row" columnGap={1} flexShrink={look.tight ? 1 : 0} minWidth={0}>{over}{arrow}</k.Box>
+  const overArrow = <k.Box key={`over-arrow:${key}`} width={look.tight ? undefined : ALERT_CELLS + 2} flexDirection="row" columnGap={1} flexShrink={look.tight ? 1 : 0} minWidth={0}>{over}{arrow}</k.Box>
   // Medium and wide have the room for one line. Narrower, the pieces flow and wrap where the width ends, so nothing is cut and no
   // column stays empty; in a side pane the buttons are the last piece of the flow instead of a column of their own.
   const detail = look.tight ? (
@@ -177,8 +179,8 @@ export function WatchView(k: Kit, p: WatchProps) {
         : (
           // Line one: what the last check found, History and Refresh; line two: what to show and check.
           <Box key="watch" flexDirection="column">
-            <Box key="header" flexDirection="row" flexWrap="wrap" justifyContent="space-between" alignItems="center" columnGap={2} paddingX={1}>
-              <Box flexDirection="row" flexShrink={1} minWidth={0} columnGap={1} alignItems="center" flexWrap="wrap">
+            <Box key="header" flexDirection="row" flexWrap="wrap" justifyContent="space-between" alignItems="center" columnGap={2} rowGap={1} paddingX={1}>
+              <Box flexDirection="row" flexShrink={1} minWidth={0} columnGap={1} rowGap={1} alignItems="center" flexWrap="wrap">
                 {!r.checkedAt
                   ? <Text dimColor>not checked yet</Text>
                   : r.status === 'failed'
@@ -197,12 +199,12 @@ export function WatchView(k: Kit, p: WatchProps) {
                       : <Text dimColor>{r.problems.length ? 'Nothing urgent' : 'Checked'}</Text>}
                 {picker('window', 'window', p.windows, p.window)}
                 {/* Wide, all four pickers fit one row; narrower, the three filters take a row of their own. */}
-                {wide && <>{picker('priorities', 'priorities', p.priorities, p.priority)}{picker('names', 'names', p.names, p.name)}{picker('envs', 'envs', p.envs, p.env)}</>}
-                {r.checkedAt && !(narrow || tight) && <Text key="checked" dimColor>{refreshed(r.checkedAt)}</Text>}
+                {inline && <>{picker('priorities', 'priorities', p.priorities, p.priority)}{picker('names', 'names', p.names, p.name)}{picker('envs', 'envs', p.envs, p.env)}</>}
+                {r.checkedAt && wide && <Text key="checked" dimColor>{refreshed(r.checkedAt)}</Text>}
               </Box>
-              <Box flexDirection="row" columnGap={1} alignItems="center" flexShrink={0} flexGrow={1} justifyContent={narrow || tight ? 'space-between' : 'flex-end'}>
+              <Box flexDirection="row" columnGap={1} alignItems="center" flexShrink={0} flexGrow={1} justifyContent={wide ? 'flex-end' : 'space-between'}>
                 {/* In a side pane the time shares the line the two icons are on, instead of taking one of its own. */}
-                {r.checkedAt && (narrow || tight) && <Text key="checked" dimColor>{refreshed(r.checkedAt)}</Text>}
+                {r.checkedAt && !wide && <Text key="checked" dimColor>{refreshed(r.checkedAt)}</Text>}
                 <Box key="header-actions" flexDirection="row" columnGap={1} alignItems="center">
                   {pausedNote(k, p.pausedAt)}
                   {k.Action({ id: 'history', label: 'History', icon: 'history', role: 'info', letter: 'history', onPress: on.history })}
@@ -210,9 +212,9 @@ export function WatchView(k: Kit, p: WatchProps) {
                 </Box>
               </Box>
             </Box>
-            {!wide && <>
+            {!inline && <>
               {gap(k, 'filters')}
-              <Box key="filters" flexDirection="row" flexWrap="wrap" columnGap={1} alignItems="center" paddingX={1}>
+              <Box key="filters" flexDirection="row" flexWrap="wrap" columnGap={1} rowGap={1} alignItems="center" paddingX={1}>
                 {picker('priorities', 'priorities', p.priorities, p.priority)}
                 {picker('names', 'names', p.names, p.name)}
                 {picker('envs', 'envs', p.envs, p.env)}
