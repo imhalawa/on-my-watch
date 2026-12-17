@@ -271,10 +271,10 @@ test('priority, name and environment pickers narrow Watch; their choices come fr
   await choose(ui, 'names', 'Worker')
   expect(await ui.find({ key: 'card:API' })).toBeUndefined()
 })
-test('in a narrow pane a row keeps its controls and puts its last runs beneath', async ($, on) => {
+test('in a narrow pane a row keeps its controls and since when', async ($, on) => {
   const { ui } = await mounted($, on, RESULT, { ...PANE, props: { ...PANE.props, bodyColumns: 40 } })
   const row = (await ui.findAll({ key: ROW('Error logs') }))[0]
-  expect(svgAlts(row)).toEqual(expect.arrayContaining(['notifications on', 'Investigate', 'Error logs over the last 4 runs']))
+  expect(svgAlts(row)).toEqual(expect.arrayContaining(['notifications on', 'Investigate']))
   expect(textOf(row)).toContain(`since ${clock(SINCE)}`)
 })
 test('every service gets its heading, even alone in its card with one query', async ($, on) => {
@@ -335,12 +335,9 @@ test('pull requests show the chosen span, grouped by repo, freshest first, new o
   await ui.press({ key: 'span:month' })
   expect(await prKeys()).toEqual(['pr:acme/checkout-api#12', 'pr:acme/checkout-api#15', 'pr:acme/checkout-worker#7'])
 })
-test('a row shows its last runs and since when it is over its line; a new one says new', async ($, on) => {
+test('a row shows since when it is over its line; a new one says new', async ($, on) => {
   const { ui } = await mounted($, on)
   expect(await ui.find({ key: ROW('Error logs'), text: new RegExp(`since ${clock(SINCE)}`) })).toBeDefined()
-  // The chart shows which way it moved, so no arrow repeats it.
-  expect(await ui.findAll({ key: ROW('Error logs'), text: /↑/ })).toHaveLength(0)
-  expect(svgAlts((await ui.findAll({ key: ROW('Error logs') }))[0])).toContain('Error logs over the last 4 runs')
   expect(await ui.find({ key: ROW('Slow requests'), text: /new/ })).toBeDefined()
 })
 const at = (bodyColumns: number) => ({ ...PANE, props: { ...PANE.props, bodyColumns } }) as any
@@ -387,11 +384,10 @@ test('in a side pane of 28 columns a row keeps the threshold and since whole, fl
   expect(textOf(row)).toContain(`since ${clock(SINCE)}`)
   expect(textOf(row)).toContain('above 20')
 })
-test('medium, a row keeps its chart and since under the label', async ($, on) => {
+test('medium, a row keeps since under the label', async ($, on) => {
   const { ui } = await mounted($, on, RESULT, at(80))
   const row = (await ui.findAll({ key: ROW('Error logs') }))[0]
   expect(textOf(row)).toContain('since')
-  expect(svgAlts(row)).toContain('Error logs over the last 4 runs')
   expect(svgAlts(row)).toContain('logs')
   expect(svgAlts(row).some(a => / priority$/.test(a))).toBe(true)
 })
@@ -459,11 +455,6 @@ test('in the terminal a pull request\'s title opens it on press; its author is p
   expect(seen.runs).toContainEqual(['open', 'https://github.com/acme/checkout-api/pull/12'])
 })
 
-test('the terminal draws the last runs as block characters', async ($, on) => {
-  await mounted($, on)
-  const terminal = await $.ui.mount({ ...PANE, surface: 'terminal' } as any)
-  expect(await terminal.find({ key: ROW('Error logs'), text: /[▁▂▃▄▅▆▇█]{3}/ })).toBeDefined()
-})
 test('investigate in the current session sends the problem to Claude', async ($, on) => {
   const { ui, seen } = await mounted($, on, RESULT, PANE, { investigate: { session: 'current' } })
   await ui.press({ key: 'inv:API|Checkout|Production|Error logs' })

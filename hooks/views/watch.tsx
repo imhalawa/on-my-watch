@@ -2,7 +2,7 @@
 // plain data, so the pane and Veneer's Storybook draw the same thing.
 import type { Kit } from '../kit'
 import type { Part, Problem, Result } from '../../types'
-import { RANKS, ROLE_OF, charted, entryKey, fromStart, nameOf, plural, refreshed, sinceText, spanText, time, toneOfRank, when } from './format'
+import { RANKS, ROLE_OF, entryKey, nameOf, plural, refreshed, sinceText, spanText, time, toneOfRank, when } from './format'
 import { type Opt, level, pausedNote, refreshLine, serviceCount } from './shared'
 
 export type WatchProps = {
@@ -80,22 +80,12 @@ export function queryRow(k: Kit, card: string, p: Problem, look: { narrow: boole
   const trend = (
     <k.Box key={`trend:${key}`} width={flowing ? undefined : look.wide ? TREND_CELLS : MEDIUM_TREND_CELLS} flexShrink={0} flexDirection="row" alignItems="center">
       {t?.isNew && !look.allNew && k.Tag({ id: `new:${key}`, text: 'new', tone: 'muted', emphasis: 'plain' })}
-      {/* On a panel and 24px tall, so a small rise still reads against the threshold line. */}
-      {charted(p) && <k.Box key={`chart:${key}`} flexShrink={0} backgroundColor={color.panel}>{k.Sparkline({
-        id: `spark:${key}`, values: fromStart(t!.values), role: p.threshold == null ? 'text' : 'success',
-        threshold: p.threshold ?? undefined,
-        // The same scale in every chart, so the line sits at the same height and runs compare.
-        domain: p.threshold == null ? undefined : [0, Math.max(p.threshold * 1.5, ...t!.values)],
-        // Normal under 80% of the line, a warning from there, an error past it: the colour says how close the run got.
-        zones: p.threshold == null ? undefined : [{ from: p.threshold * WARN_AT, role: 'warning' }, { from: p.threshold, role: 'danger' }],
-        alt: `${p.label} over the last ${plural(t!.values.length, 'run')}`, width: flowing ? CHART_SMALL : look.wide ? 200 : 72, height: 24,
-      })}</k.Box>}
     </k.Box>
   )
   // The dashed line in the chart is the threshold; its words sit right after it.
   const over = <k.Box key={`alert:${key}`} flexShrink={look.tight ? 1 : 0} minWidth={0}><k.Text dimColor wrap="truncate-end">{p.alert === look.same?.alert ? '' : p.alert}</k.Text></k.Box>
   const sinceSlot = <k.Box key={`since-slot:${key}`} width={flowing ? undefined : look.wide ? SINCE_CELLS : MEDIUM_SINCE_CELLS} flexShrink={look.tight ? 1 : 0}>{since && <k.Text key={`since:${key}`} dimColor wrap="truncate-end">{since}</k.Text>}</k.Box>
-  const arrow = moved && !charted(p) && <k.Text key={`moved:${key}`} color={moved[1]}>{moved[0]}</k.Text>
+  const arrow = moved && <k.Text key={`moved:${key}`} color={moved[1]}>{moved[0]}</k.Text>
   const bell = p.notify === false
     ? k.Icon({ id: `quiet:${key}`, name: 'bell-off', alt: 'notifications off in the config', glyph: 'quiet', layout: { paddingX: 'xs' } })
     : k.IconButton({ id: `bell:${entryKey(p)}`, icon: look.off ? 'bell-off' : 'bell', role: look.off ? 'muted' : 'success', alt: look.off ? 'notifications off' : 'notifications on', onPress: () => on.toggle(p) })
@@ -171,8 +161,8 @@ export function WatchView(k: Kit, p: WatchProps) {
   const allNew = r.problems.length > 1 && r.problems.every(q => q.trend?.isNew)
   const alertOf = (q: Problem) => (q.alert === same.alert ? '' : q.alert ?? '')
   const slots = {
-    trend: r.problems.some(q => charted(q) || (q.trend?.isNew && !allNew)),
-    alert: r.problems.some(q => alertOf(q) || (q.raw != null && q.trend?.previous != null && !charted(q))),
+    trend: r.problems.some(q => q.trend?.isNew && !allNew),
+    alert: r.problems.some(q => alertOf(q) || (q.raw != null && q.trend?.previous != null)),
     since: r.problems.some(q => sinceText(q) && sinceText(q) !== same.since),
   }
   // Columns as wide as the longest label and environment this run has, not the most any could have: the room goes to the rest.
