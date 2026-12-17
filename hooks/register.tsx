@@ -1029,7 +1029,7 @@ export const register: Register = on => {
     const windowPicker = picker('window', 'window', windows, await read($, watchWindow), async v => { await update($, watchWindow, () => v); await checkNow($, 'watch') })
 
     return (
-      <Box flexDirection="column" rowGap={1}>
+      <Box flexDirection="column">
         {r.setup?.filter(s => s.tool === 'pup').map(s => (
           <Box key={`setup:${s.tool}`} flexDirection="row" flexWrap="wrap" columnGap={2} alignItems="center">
             {k.Notice({ id: `setup:${s.tool}`, tone: 'warning', text: s.fix })}
@@ -1048,7 +1048,7 @@ export const register: Register = on => {
           )
           : (
             // Line one: what the last check found, History and Refresh; line two: what to show and check.
-            <Box key="watch" flexDirection="column" rowGap={1}>
+            <Box key="watch" flexDirection="column">
               <Box key="header" flexDirection="row" flexWrap="wrap" justifyContent="space-between" alignItems="center" columnGap={2}>
                 <Box flexDirection="row" flexShrink={1} minWidth={0} columnGap={1} alignItems="center" flexWrap="wrap">
                   {!r.checkedAt
@@ -1076,7 +1076,7 @@ export const register: Register = on => {
                   {refresh('watch')}
                 </Box>
               </Box>
-              <Box key="filters" flexDirection="row" flexWrap="wrap" columnGap={1} rowGap={1} alignItems="center">
+              <Box key="filters" flexDirection="row" flexWrap="wrap" columnGap={1} alignItems="center">
                 {picker('priorities', 'priorities', priorityOptions, chosenPriority, v => update($, priorityFilter, () => v))}
                 {picker('names', 'names', nameOptions, chosenName, v => update($, nameFilter, () => v))}
                 {picker('envs', 'envs', envOptions, chosenEnv, v => update($, envFilter, () => v))}
@@ -1093,14 +1093,15 @@ export const register: Register = on => {
           return k.Section({
             id, title: first.name,
             trailing: (
-              <Box key={`card-tags:${id}`} flexDirection="row" columnGap={1} alignItems="center">
-                {priorityTag(k, `${id}:priority`, first.priority, nameOf(first))}
-                {k.Tag({ id: `${id}:env`, text: first.env, tone: 'muted', emphasis: 'plain' })}
+              <Box key={`card-tags:${id}`} flexDirection="row" columnGap={2} alignItems="center">
+                {/* Words, not boxed tags: the priority in its tone, the environment dim. */}
+                <Text key={`${id}:priority`} color={k.tokens.color[ROLE_OF[toneOfRank(first.priority)]]}>{nameOf(first)}</Text>
+                <Text key={`${id}:env`} dimColor>{first.env}</Text>
               </Box>
             ),
             // Every service gets its heading, one query or many, so every card reads the same way.
             children: [...new Set(list.map(p => p.service ?? ''))].map(service => (
-              <Box key={`svc:${id}:${service}`} flexDirection="column" marginTop={1}>
+              <Box key={`svc:${id}:${service}`} flexDirection="column">
                 {service && <Text key={`svc-name:${id}:${service}`} bold dimColor wrap="truncate-end">{service}</Text>}
                 {list.filter(p => (p.service ?? '') === service).map(p => queryRow(k, $, e.surface, `${id}:${service}`, p, r, { narrow, wide, off: quietOnes.includes(entryKey(p)) }))}
               </Box>
@@ -1282,7 +1283,7 @@ const LETTERS = {
   refresh: 'r', history: 'h', back: 'l', window: 't', mute: 'm', reload: 'k', priorities: 'p', names: 'v', envs: 'e',
   state: 'o', grouping: 'g', bots: 'b', span: 's', cron: 'c',
 }
-const kitOf = (ui: any, e: any) => makeKit(ui, e.surface, { columns: (e.props as { bodyColumns?: number }).bodyColumns ?? 100, letters: LETTERS })
+const kitOf = (ui: any, e: any) => makeKit(ui, e.surface, { columns: (e.props as { bodyColumns?: number }).bodyColumns ?? 100, letters: LETTERS, tokens: { space: { inset: 0.75, insetX: 0.5 } } })
 
 // A dropdown: its trigger, and under it the menu while it is the one open. The terminal steps to the next value.
 function pick(k: Kit, $: any, open: string, id: string, options: readonly { value: string; label: string }[], value: string, set: (v: string) => unknown, letter?: string) {
