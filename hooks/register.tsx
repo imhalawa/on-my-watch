@@ -5,6 +5,7 @@ import { makeKit, type ColorRole, type Kit, type Tone } from './kit'
 import type { Part, Problem, PullRequest, Result } from '../types'
 import { RANKS, ROLE_OF, charted, day, entryKey, fromStart, iconOfRank, nameOf, plural, rankName, refreshed, short, sinceText, time, toneOfRank, when } from './views/format'
 import { dismiss, pausedNote, pickMenu, refreshLine } from './views/shared'
+import { VIEW_TOKENS } from './views/tokens'
 import { WatchView } from './views/watch'
 
 // Two panes, so the app can place and size them apart; each can be turned off in the config.
@@ -1185,7 +1186,7 @@ const LETTERS = {
   refresh: 'r', history: 'h', back: 'l', window: 't', mute: 'm', reload: 'k', priorities: 'p', names: 'v', envs: 'e',
   state: 'o', grouping: 'g', bots: 'b', span: 's', cron: 'c',
 }
-const kitOf = (ui: any, e: any) => makeKit(ui, e.surface, { columns: (e.props as { bodyColumns?: number }).bodyColumns ?? 100, letters: LETTERS, tokens: { space: { inset: 0.75, insetX: 0.5 } } })
+const kitOf = (ui: any, e: any) => makeKit(ui, e.surface, { columns: (e.props as { bodyColumns?: number }).bodyColumns ?? 100, letters: LETTERS, tokens: VIEW_TOKENS })
 
 // A dropdown: its trigger, and under it the menu while it is the one open. The terminal steps to the next value.
 function pick(k: Kit, $: any, open: string, id: string, options: readonly { value: string; label: string }[], value: string, set: (v: string) => unknown, letter?: string) {
