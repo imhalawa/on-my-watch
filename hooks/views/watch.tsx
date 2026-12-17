@@ -60,7 +60,7 @@ const menuAt = (id: string, inline: boolean, tight: boolean) => {
   return { top: id === 'window' ? 3 : tight ? (id === 'envs' ? 11 : 8.5) : 6, left: 0 }
 }
 // Cells a row's detail loses to the card's padding and the type icon beside it.
-const DETAIL_INSET = 2.05
+const DETAIL_INSET = 2
 const TREND_CELLS = 26
 const SINCE_CELLS = 11
 const MEDIUM_TREND_CELLS = 13
