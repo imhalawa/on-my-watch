@@ -335,10 +335,11 @@ test('pull requests show the chosen span, grouped by repo, freshest first, new o
   await ui.press({ key: 'span:month' })
   expect(await prKeys()).toEqual(['pr:acme/checkout-api#12', 'pr:acme/checkout-api#15', 'pr:acme/checkout-worker#7'])
 })
-test('a row shows its last runs, since when it is over its line, and which way it moved; a new one says new', async ($, on) => {
+test('a row shows its last runs and since when it is over its line; a new one says new', async ($, on) => {
   const { ui } = await mounted($, on)
   expect(await ui.find({ key: ROW('Error logs'), text: new RegExp(`since ${clock(SINCE)}`) })).toBeDefined()
-  expect(await ui.find({ key: ROW('Error logs'), text: /↑/ })).toBeDefined()
+  // The chart shows which way it moved, so no arrow repeats it.
+  expect(await ui.findAll({ key: ROW('Error logs'), text: /↑/ })).toHaveLength(0)
   expect(svgAlts((await ui.findAll({ key: ROW('Error logs') }))[0])).toContain('Error logs over the last 4 runs')
   expect(await ui.find({ key: ROW('Slow requests'), text: /new/ })).toBeDefined()
 })
