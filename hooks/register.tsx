@@ -4,7 +4,7 @@ import type { Register } from 'claude-code'
 import { makeKit, type ColorRole, type Kit, type Tone } from './kit'
 import type { Part, Problem, PullRequest, Result } from '../types'
 import { PRIORITY_NAMES, ROLE_OF, charted, day, entryKey, fromStart, nameOf, plural, refreshed, short, sinceText, time, toneOfRank, when } from './views/format'
-import { pausedNote, pickMenu, refreshLine } from './views/shared'
+import { dismiss, pausedNote, pickMenu, refreshLine } from './views/shared'
 import { WatchView } from './views/watch'
 
 // Two panes, so the app can place and size them apart; each can be turned off in the config.
@@ -371,7 +371,8 @@ async function configView($: any, k: Kit, narrow = false) {
   // A refusal can name every query it breaks: the first three say enough.
   const errorLines = saveError ? saveError.split('\n') : []
   return (
-    <Box flexDirection="column" rowGap={1}>
+    <Box flexDirection="column" rowGap={1} position="relative">
+      {dismiss(k, open, () => update($, openMenu, () => ''))}
       {section('file', 'log', 'Config file', saveBar,
         <Box key="config-file"><Text dimColor>~/.on-my-watch/config.json</Text></Box>,
         <Box key="config-counts" flexDirection="row" flexWrap="wrap" columnGap={2}>

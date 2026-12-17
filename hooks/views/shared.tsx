@@ -52,3 +52,14 @@ export function rule(k: Kit, id: string) {
     </k.Box>
   )
 }
+
+// While a menu is open, a transparent button behind it covers the pane: a press anywhere else closes the menu.
+// The pane's root Box needs `position="relative"`; the menu's own box is positioned and later, so it draws above.
+export function dismiss(k: Kit, open: string, close: () => unknown) {
+  if (!open) return null
+  return (
+    <k.Box key="dismiss" position="absolute" top={0} left={0} right={0} bottom={0}>
+      <k.Button key="dismiss-button" plain fill label="Close menu" onPress={close}><k.Text color="transparent">{' '}</k.Text></k.Button>
+    </k.Box>
+  )
+}

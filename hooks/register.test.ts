@@ -1060,3 +1060,12 @@ test('the panes read the newest runs each minute only within panesSchedule, and 
   expect(latest()).toBe(before + 1)
 })
 
+test('pressing anywhere outside an open dropdown closes it', async ($, on) => {
+  const { ui } = await mounted($, on, RESULT, PANE)
+  expect(await ui.find({ key: 'dismiss-button' })).toBeUndefined()
+  await ui.press({ key: 'priorities' })
+  expect(await ui.find({ key: 'pick:priorities:High' })).toBeDefined()
+  await ui.press({ key: 'dismiss-button' })
+  expect(await ui.find({ key: 'pick:priorities:High' })).toBeUndefined()
+  expect(await ui.find({ key: 'dismiss-button' })).toBeUndefined()
+})

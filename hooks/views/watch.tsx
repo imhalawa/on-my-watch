@@ -3,7 +3,7 @@
 import type { Kit } from '../kit'
 import type { Part, Problem, Result } from '../../types'
 import { ROLE_OF, charted, entryKey, fromStart, nameOf, plural, refreshed, sinceText, spanText, time, toneOfRank, when } from './format'
-import { type Opt, pausedNote, pickMenu, refreshLine, rule, serviceCount } from './shared'
+import { type Opt, dismiss, pausedNote, pickMenu, refreshLine, rule, serviceCount } from './shared'
 
 export type WatchProps = {
   /** The run to draw, already narrowed by the filters. */
@@ -90,7 +90,8 @@ export function WatchView(k: Kit, p: WatchProps) {
   cards.sort((a, b) => rank(a[0]!) - rank(b[0]!) || a[0]!.name.localeCompare(b[0]!.name))
 
   return (
-    <Box flexDirection="column">
+    <Box flexDirection="column" position="relative">
+      {dismiss(k, p.open, () => on.menu(p.open))}
       {r.setup?.filter(s => s.tool === 'pup').map(s => (
         <Box key={`setup:${s.tool}`} flexDirection="row" flexWrap="wrap" columnGap={2} alignItems="center">
           {k.Notice({ id: `setup:${s.tool}`, tone: 'warning', text: s.fix })}
