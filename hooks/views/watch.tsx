@@ -38,6 +38,9 @@ export type WatchProps = {
 // The environment's column, in cells; a longer name is cut.
 const ENV_CELLS = 18
 
+// Space between two blocks, a Box height since the host rounds fractional padding down: half a line, 9px to 10px.
+const gap = (k: Kit, id: string) => <k.Box key={`gap:${id}`} height={0.5} flexShrink={0} />
+
 // One query over its line: its priority, the value as a link to Datadog, its label and alert line; under it what it
 // reads, the chart, since when and up or down; the bell and Investigate at the end.
 export function queryRow(k: Kit, card: string, p: Problem, look: { narrow: boolean; wide: boolean; off: boolean }, on: WatchProps['on']) {
@@ -51,8 +54,8 @@ export function queryRow(k: Kit, card: string, p: Problem, look: { narrow: boole
   const since = sinceText(p)
   // The environment first, in a column of its own width, so it lines up down every card.
   const detail = (
-    <k.Box key={`detail:${key}`} flexDirection="row" columnGap={1} alignItems="center">
-      <k.Box key={`env:${key}`} width={ENV_CELLS} flexShrink={0}><k.Text dimColor wrap="truncate-end">{p.env}</k.Text></k.Box>
+    <k.Box key={`detail:${key}`} flexDirection="row" columnGap={2} alignItems="center">
+      <k.Box key={`env:${key}`} width={look.narrow ? undefined : ENV_CELLS} flexShrink={0}><k.Text dimColor wrap="truncate-end">{p.env}</k.Text></k.Box>
       {look.wide && k.Icon({ id: `source:${key}`, name: p.source === 'logs' ? 'log' : p.source, alt: p.source, glyph: '' })}
       {t?.isNew && k.Tag({ id: `new:${key}`, text: 'new', tone: 'info', emphasis: 'plain' })}
       {charted(p) && k.Sparkline({
@@ -145,6 +148,7 @@ export function WatchView(k: Kit, p: WatchProps) {
                 {refresh('watch')}
               </Box>
             </Box>
+ {gap(k, 'filters')}
             <Box key="filters" flexDirection="row" flexWrap="wrap" columnGap={1} alignItems="center">
               {picker('priorities', 'priorities', p.priorities, p.priority)}
               {picker('names', 'names', p.names, p.name)}
@@ -153,6 +157,7 @@ export function WatchView(k: Kit, p: WatchProps) {
           </Box>
         )}
 
+      {gap(k, 'cards')}
       {/* Nothing crossed a line: say so in the middle of where the cards would be. */}
       {r.checkedAt && r.status !== 'failed' && cards.length === 0 && k.Notice({ id: 'clear', tone: 'success', title: 'All clear', text: 'No query crossed its alert line' })}
       {cards.map((list, i) => {
@@ -162,7 +167,7 @@ export function WatchView(k: Kit, p: WatchProps) {
         // a row per query. No outline: the divider above it sets a card apart.
         return (
           <Box key={id} flexDirection="column">
-            {i > 0 && k.Divider({ id: `rule:${id}`, direction: 'horizontal' })}
+            {i > 0 && <>{gap(k, `above:${id}`)}{k.Divider({ id: `rule:${id}`, direction: 'horizontal' })}{gap(k, `below:${id}`)}</>}
             <Box key={`head:${id}`} flexDirection="row" alignItems="center" columnGap={2}>
               <Box key={`title:${id}`} flexGrow={1} minWidth={0}><Text bold>{first.name}</Text></Box>
               <Box key={`card-tags:${id}`} flexDirection="row" columnGap={2} alignItems="center" flexShrink={0}>
@@ -173,7 +178,7 @@ export function WatchView(k: Kit, p: WatchProps) {
             </Box>
             {/* Every service gets its heading, one query or many, so every card reads the same way. */}
             {[...new Set(list.map(q => q.service ?? ''))].map(service => (
-              <Box key={`svc:${id}:${service}`} flexDirection="column">
+              <Box key={`svc:${id}:${service}`} flexDirection="column" paddingTop={0}>
                 {service && <Text key={`svc-name:${id}:${service}`} bold dimColor wrap="truncate-end">{service}</Text>}
                 {list.filter(q => (q.service ?? '') === service).map(q => queryRow(k, `${id}:${service}`, q, { narrow, wide, off: p.quiet.includes(entryKey(q)) }, on))}
               </Box>
