@@ -1,0 +1,176 @@
+// The Watch pane's latest run: a header, the filters, one card per name and environment. A function of the kit and
+// plain data, so the pane and Veneer's Storybook draw the same thing.
+import type { Kit } from '../kit'
+import type { Part, Problem, Result } from '../../types'
+import { ROLE_OF, charted, entryKey, fromStart, nameOf, plural, refreshed, sinceText, spanText, time, toneOfRank, when } from './format'
+import { type Opt, pausedNote, pickMenu, refreshLine, serviceCount } from './shared'
+
+export type WatchProps = {
+  /** The run to draw, already narrowed by the filters. */
+  r: Result
+  /** An older run opened from History: its header says when it ran, and offers the way back. */
+  archived?: boolean
+  /** The dropdown whose menu is open, by id; empty for none. */
+  open: string
+  busy: Part | 'all' | null
+  since: string | null
+  pausedAt?: string | null
+  windows: Opt[]; window: string
+  priorities: Opt[]; priority: string
+  names: Opt[]; name: string
+  envs: Opt[]; env: string
+  /** Entry keys whose notifications are off. */
+  quiet: string[]
+  on: {
+    menu: (id: string) => unknown
+    /** A choice in the dropdown `id`: window, priorities, names or envs. */
+    pick: (id: string, value: string) => unknown
+    refresh: (part: Part | 'all') => unknown
+    history: () => unknown
+    back: () => unknown
+    toggle: (p: Problem) => unknown
+    investigate: (p: Problem) => unknown
+    open: (href: string) => unknown
+    signIn: () => unknown
+  }
+}
+
+// One query over its line: its priority, the value as a link to Datadog, its label and alert line; under it what it
+// reads, the chart, since when and up or down; the bell and Investigate at the end.
+export function queryRow(k: Kit, card: string, p: Problem, look: { narrow: boolean; wide: boolean; off: boolean }, on: WatchProps['on']) {
+  const { color } = k.tokens
+  const key = `${card}:${p.label}`
+  const t = p.trend
+  const tone = toneOfRank(p.priority)
+  // Up or down against the last run: what an on-call glance needs, not the threshold it crossed.
+  const moved = p.raw != null && t?.previous != null && p.raw !== t.previous
+    ? (p.raw > t.previous ? ['↑', color.danger] as const : ['↓', color.success] as const) : null
+  const since = sinceText(p)
+  const detail = (charted(p) || since || t?.isNew || moved) && (
+    <k.Box key={`detail:${key}`} flexDirection="row" columnGap={1} alignItems="center">
+      {look.wide && k.Icon({ id: `source:${key}`, name: p.source === 'logs' ? 'log' : p.source, alt: p.source, glyph: '' })}
+      {t?.isNew && k.Tag({ id: `new:${key}`, text: 'new', tone: 'info', emphasis: 'plain' })}
+      {charted(p) && k.Sparkline({
+        id: `spark:${key}`, values: fromStart(t!.values), threshold: p.threshold ?? undefined, role: ROLE_OF[tone],
+        alt: `${p.label} over the last ${plural(t!.values.length, 'run')}`, width: look.narrow ? undefined : 120,
+      })}
+      {since && <k.Text key={`since:${key}`} dimColor wrap="truncate-end">{since}</k.Text>}
+      {moved && <k.Text key={`moved:${key}`} color={moved[1]}>{moved[0]}</k.Text>}
+    </k.Box>
+  )
+  const bell = p.notify === false
+    ? k.Icon({ id: `quiet:${key}`, name: 'bell-off', alt: 'notifications off in the config', glyph: 'quiet' })
+    : k.IconButton({ id: `bell:${entryKey(p)}`, icon: look.off ? 'bell-off' : 'bell', alt: look.off ? 'notifications off' : 'notifications on', onPress: () => on.toggle(p) })
+  return k.TreeRow({
+    id: `q:${key}`, name: p.label, depth: 0, selected: false,
+    // `leading` is a 16px status icon in TreeRow: the priority word is in the dim count, so colour is never the only cue.
+    leading: k.Icon({ id: `priority:${key}`, name: 'dot', role: ROLE_OF[tone], alt: `${nameOf(p)} priority`, glyph: '' }),
+    ref: { text: p.value, href: p.link, onOpen: on.open },
+    count: [nameOf(p), p.alert].filter(Boolean).join(', '),
+    detail: detail || undefined,
+    reveal: { pinned: true, children: <k.Box key={`actions:${key}`} flexDirection="row" columnGap={1} alignItems="center">{bell}{k.IconButton({ id: `inv:${entryKey(p)}`, icon: 'investigate', alt: 'Investigate', onPress: () => on.investigate(p) })}</k.Box> },
+  })
+}
+
+export function WatchView(k: Kit, p: WatchProps) {
+  const { Box, Text } = k
+  const { r, on } = p
+  const narrow = k.breakpoint === 'narrow'
+  // Wide rows also say since when and what they read; below that the label keeps the room.
+  const wide = k.breakpoint === 'wide'
+  const picker = (id: string, letter: string, options: Opt[], value: string) =>
+    pickMenu(k, { id, options, value, letter, open: p.open === id, onToggle: () => on.menu(id), onPick: v => on.pick(id, v) })
+  const refresh = (part: Part | 'all') => refreshLine(k, part, p.busy, p.since, () => on.refresh(part))
+  const back = k.Action({ id: 'back', label: '← Latest', letter: 'back', onPress: on.back })
+
+  // One card per name and environment; the most urgent first, a query without priority after all that have one.
+  const rank = (q: Problem) => (q.priority == null ? Number.MAX_SAFE_INTEGER : q.priority)
+  const cards: Problem[][] = [...r.problems.reduce((all, q) => all.set(`${q.name}@${q.env}`, [...(all.get(`${q.name}@${q.env}`) ?? []), q]), new Map<string, Problem[]>()).values()]
+    .map(list => [...list].sort((a, b) => rank(a) - rank(b)))
+  cards.sort((a, b) => rank(a[0]!) - rank(b[0]!) || a[0]!.name.localeCompare(b[0]!.name))
+
+  return (
+    <Box flexDirection="column">
+      {r.setup?.filter(s => s.tool === 'pup').map(s => (
+        <Box key={`setup:${s.tool}`} flexDirection="row" flexWrap="wrap" columnGap={2} alignItems="center">
+          {k.Notice({ id: `setup:${s.tool}`, tone: 'warning', text: s.fix })}
+          {s.need === 'login' && k.Action({ id: 'signin:pup', label: 'Sign in', onPress: on.signIn })}
+        </Box>
+      ))}
+      {p.archived
+        ? (
+          <Box key="archived" flexDirection="row" justifyContent="space-between" columnGap={1}>
+            <Box flexDirection="row" columnGap={1}>
+              <Text dimColor>{`Run ${r.checkedAt ? time(r.checkedAt) : ''}`}</Text>
+              {r.span && <Text dimColor>{spanText(r.span)}</Text>}
+            </Box>
+            {back}
+          </Box>
+        )
+        : (
+          // Line one: what the last check found, History and Refresh; line two: what to show and check.
+          <Box key="watch" flexDirection="column">
+            <Box key="header" flexDirection="row" flexWrap="wrap" justifyContent="space-between" alignItems="center" columnGap={2}>
+              <Box flexDirection="row" flexShrink={1} minWidth={0} columnGap={1} alignItems="center" flexWrap="wrap">
+                {!r.checkedAt
+                  ? <Text dimColor>not checked yet</Text>
+                  : r.status === 'failed'
+                    ? k.Tag({ id: 'failed', text: 'check failed', tone: 'danger', emphasis: 'plain' })
+                    : r.problems.length
+                      // How many services each priority has failing, the most urgent first.
+                      ? <Box key="counts" flexDirection="row" columnGap={2} alignItems="center">
+                        {[1, 2, 3, null].map(rk => [rk, r.problems.filter(q => (q.priority ?? null) === rk).length] as const)
+                          .filter(([, n]) => n > 0)
+                          .map(([rk, n]) => (
+                            <Box key={`count:${rk}`} flexDirection="row" columnGap={1} alignItems="center">
+                              {serviceCount(k, rk, n)}<Text bold>{String(n)}</Text>
+                            </Box>
+                          ))}
+                      </Box>
+                      : <Text dimColor>Checked</Text>}
+                {picker('window', 'window', p.windows, p.window)}
+                {r.checkedAt && <Text key="checked" dimColor>{wide ? refreshed(r.checkedAt) : when(r.checkedAt)}</Text>}
+              </Box>
+              <Box flexDirection="row" columnGap={2} alignItems="center" flexShrink={0} flexGrow={1} justifyContent="flex-end">
+                {pausedNote(k, p.pausedAt)}
+                {k.Action({ id: 'history', label: 'History', icon: 'history', letter: 'history', onPress: on.history })}
+                {refresh('watch')}
+              </Box>
+            </Box>
+            <Box key="filters" flexDirection="row" flexWrap="wrap" columnGap={1} alignItems="center">
+              {picker('priorities', 'priorities', p.priorities, p.priority)}
+              {picker('names', 'names', p.names, p.name)}
+              {picker('envs', 'envs', p.envs, p.env)}
+            </Box>
+          </Box>
+        )}
+
+      {/* Nothing crossed a line: say so in the middle of where the cards would be. */}
+      {r.checkedAt && r.status !== 'failed' && cards.length === 0 && k.Notice({ id: 'clear', tone: 'success', title: 'All clear', text: 'No query crossed its alert line' })}
+      {cards.map(list => {
+        const first = list[0]!
+        const id = `card:${first.name}@${first.env}`
+        // A card: name and environment under its most urgent priority, then one row per query over its line.
+        return k.Section({
+          id, title: first.name,
+          trailing: (
+            <Box key={`card-tags:${id}`} flexDirection="row" columnGap={2} alignItems="center">
+              {/* Words, not boxed tags: the priority in its tone, the environment dim. */}
+              <Text key={`${id}:priority`} color={k.tokens.color[ROLE_OF[toneOfRank(first.priority)]]}>{nameOf(first)}</Text>
+              <Text key={`${id}:env`} dimColor>{first.env}</Text>
+            </Box>
+          ),
+          // Every service gets its heading, one query or many, so every card reads the same way.
+          children: [...new Set(list.map(q => q.service ?? ''))].map(service => (
+            <Box key={`svc:${id}:${service}`} flexDirection="column">
+              {service && <Text key={`svc-name:${id}:${service}`} bold dimColor wrap="truncate-end">{service}</Text>}
+              {list.filter(q => (q.service ?? '') === service).map(q => queryRow(k, `${id}:${service}`, q, { narrow, wide, off: p.quiet.includes(entryKey(q)) }, on))}
+            </Box>
+          )),
+        })
+      })}
+
+      {r.errors.map(err => <Text key={`error:${err}`} dimColor wrap="truncate-end">{err}</Text>)}
+    </Box>
+  )
+}
