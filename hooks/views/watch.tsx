@@ -1,7 +1,6 @@
 // The Watch pane's latest run: a header, the filters, one card per name and environment. A function of the kit and
 // plain data, so the pane and Veneer's Storybook draw the same thing.
 import type { Kit } from '../kit'
-import { px } from './shared'
 import type { Part, Problem, Result } from '../../types'
 import { RANKS, ROLE_OF, charted, entryKey, fromStart, nameOf, plural, refreshed, sinceText, spanText, time, toneOfRank, when } from './format'
 import { type Opt, level, pausedNote, refreshLine, serviceCount } from './shared'
@@ -59,7 +58,7 @@ const MEDIUM_TREND_CELLS = 10
 const MEDIUM_SINCE_CELLS = 10
 
 // Space between two blocks, a Box height since the host rounds fractional padding down: half a line, 9px to 10px.
-const gap = (k: Kit, id: string) => px(k, `gap:${id}`, 9)
+const gap = (k: Kit, id: string) => <k.Box key={`gap:${id}`} height={0.5} flexShrink={0} />
 
 // One query over its line: its priority, the value as a link to Datadog, its label and alert line; under it what it
 // reads, the chart, since when and up or down; the bell and Investigate at the end.
@@ -111,13 +110,12 @@ export function queryRow(k: Kit, card: string, p: Problem, look: { narrow: boole
         <k.Box flexDirection="row" columnGap={1} alignItems="center" flexShrink={1} minWidth={0}>{bars}{envCell}</k.Box>
         {look.tight ? actions : trend}
       </k.Box>
-      {px(k, `detail-mid:${key}`, 5)}
+      <k.Box key={`detail-mid:${key}`} height={0.25} flexShrink={0} />
       <k.Box flexDirection="row" flexWrap="wrap" columnGap={1} alignItems="center">{look.tight && trend}{overArrow}{sinceSlot}</k.Box>
     </k.Box>
   ) : (
     // A column no row of the run fills (an archived run has no charts) is left out, and the others take its room.
-    // As tall as the buttons at its end (24px, a line being 18px), so their hover highlight is not cut when no chart makes the row taller.
-    <k.Box key={`detail:${key}`} flexDirection="row" columnGap={look.wide ? 2 : 1} alignItems="center" height={24 / 18}>{bars}{envCell}{(look.slots?.trend ?? true) && trend}{(look.slots?.alert ?? true) && overArrow}{(look.slots?.since ?? true) && sinceSlot}</k.Box>
+    <k.Box key={`detail:${key}`} flexDirection="row" columnGap={look.wide ? 2 : 1} alignItems="center">{bars}{envCell}{(look.slots?.trend ?? true) && trend}{(look.slots?.alert ?? true) && overArrow}{(look.slots?.since ?? true) && sinceSlot}</k.Box>
   )
   return k.TreeRow({
     id: `q:${key}`, name: p.label, depth: 0, selected: false,
@@ -265,9 +263,9 @@ export function WatchView(k: Kit, p: WatchProps) {
           <Box key={id} flexDirection="column">
             {i > 0 && gap(k, `above:${id}`)}
             <Box key={`band:${id}`} flexDirection="column" backgroundColor={color.panel}>
-              {px(k, `band-top:${id}`, 5)}
+              <Box key={`band-top:${id}`} height={0.25} flexShrink={0} />
               <Box key={`title-pad:${id}`} paddingX={1}><Text key={`title:${id}`} bold>{first.name}</Text></Box>
-              {px(k, `band-bottom:${id}`, 5)}
+              <Box key={`band-bottom:${id}`} height={0.25} flexShrink={0} />
             </Box>
             <Box key={`inner:${id}`} flexDirection="column" paddingX={1}>
               {/* A service heading only where the card has several: with one it repeats the card's name. */}

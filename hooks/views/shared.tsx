@@ -51,8 +51,3 @@ export function pager(k: Kit, key: string, page: number, pages: number, go: (n: 
 // Rows drawn per page. The desktop app stops drawing a pane whose tree grows past what it takes: 60 closed pull
 // requests with their reviewers' pictures drew, 90 did not, nor one repository's 142 queries in Config.
 export const PAGE = 30
-
-// Vertical space of exact pixels: an Svg sizes exactly, where a Box's fractional height and padding are rounded by the host.
-export const px = (k: Kit, id: string, height: number) => !k.can.draw ? null : (
-  <k.Svg key={`px:${id}`} source={`<svg xmlns="http://www.w3.org/2000/svg" width="1" height="${height}"/>`} alt="" width={1} height={height} />
-)
