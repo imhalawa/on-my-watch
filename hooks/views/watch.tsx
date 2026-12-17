@@ -42,7 +42,7 @@ const ENV_CELLS = 18
 // The name column, in cells: the value, label and alert line.
 const NAME_CELLS = 28
 // Medium has room for one line too, with a shorter name column.
-const MEDIUM_NAME_CELLS = 19
+const MEDIUM_NAME_CELLS = 22
 const INLINE_COLUMNS = 72
 const ALERT_CELLS = 6
 const MEDIUM_ENV_CELLS = 6
@@ -126,7 +126,7 @@ export function queryRow(k: Kit, card: string, p: Problem, look: { narrow: boole
     detail, detailPlacement: look.inline ? 'inline' : 'below', nameWidth: look.wide ? NAME_CELLS : look.inline ? MEDIUM_NAME_CELLS : undefined,
     // The value is what the owner scans for: a column of its own width, in the text colour, bold.
     // In a side pane the detail starts at the row's left edge and no chevron slot is kept: every pixel goes to the information.
-    detailAlign: 'start', reserve: { chevron: false },
+    detailAlign: 'start', reserve: { chevron: false, meta: false },
     refWidth: look.tight ? 3 : look.narrow ? 4 : 5, refEmphasis: 'strong',
     // In a side pane the buttons end the detail line instead: beside the name they would wrap it.
     reveal: look.tight ? undefined : { pinned: true, slots: 2, children: actions },

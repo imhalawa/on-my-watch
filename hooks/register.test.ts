@@ -410,7 +410,7 @@ test('the window is chosen in the header; three filters stay below, named short 
   await medium.unmount()
   const narrow = await $.ui.mount(at(40))
   expect(await labelOf(narrow, 'priorities')).toBe('Priority')
-  expect(await labelOf(narrow, 'names')).toBe('Repository')
+  expect(await labelOf(narrow, 'names')).toBe('Repo')
   expect(await labelOf(narrow, 'envs')).toBe('Env')
 })
 test('Refresh stays on screen however narrow: the header wraps rather than clip it', async ($, on) => {
