@@ -2,11 +2,12 @@ import type { Surface } from '../surface'
 
 export const FILLER = Array(100).fill('\u00a0').join(' ')
 
-// The host drops `fill`: a Button is as big as its Text, and it draws "…" at the right end of any Text that overflows its box. The Text sits
-// in a box twice the target, inside the clipped target, so that "…" falls outside what shows. The Button is pinned to the box's top left:
-// left to centre in the box, its hover background would sit half a control too low.
+// The host drops `fill`: a Button is as big as its Text, and it draws "…" at the right end of any Text that overflows its box. The Button is
+// centred in a box twice the target, so its "…" falls below the clip; the box starts half a target (12px, a line being 18px) above it, so the
+// centred Button spans the target and its hover is the target. Pane takes only cell numbers for `top`, not percentages.
+const HALF_TARGET = 12 / 18
 export const reach = (k: Surface, key: string, buttonProps: Record<string, unknown>) => (
-  <k.Box key={`press-reach:${key}`} position="absolute" top={0} left={0} width="200%" height="200%" overflow="hidden" flexDirection="row" alignItems="flex-start" justifyContent="flex-start">
+  <k.Box key={`press-reach:${key}`} position="absolute" top={-HALF_TARGET} left={0} width="200%" height="200%" overflow="hidden">
     <k.Button key={key} plain fill {...buttonProps}><k.Text color="transparent" wrap="wrap">{FILLER}</k.Text></k.Button>
   </k.Box>
 )
