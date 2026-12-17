@@ -192,6 +192,18 @@ test('a remembered pane the config turned off stays closed', async ($, on) => {
   expect(seen.opened).toEqual([WATCH_ID])
 })
 
+test('one name in two environments is one card, with the environment on each row', async ($, on) => {
+  const two = { ...RESULT, problems: [
+    problem('Giftcard', 'Activation', 'Legacy production', 'Errors', 1, 'logs', '1682', 'above 19', { raw: 1682 }),
+    problem('Giftcard', 'Activation', 'Production', 'Errors', 1, 'logs', '1682', 'above 19', { raw: 1682 }),
+  ] }
+  const { ui } = await mounted($, on, two)
+  const cards = (await ui.findAll({ type: 'Box' })).map((b: any) => String(b.key)).filter(k => /^card:[^:]+$/.test(k))
+  expect(cards).toEqual(['card:Giftcard'])
+  expect(await ui.find({ key: ROW('Errors', 'Giftcard', 'Activation', 'Legacy production'), text: /Legacy production/ })).toBeDefined()
+  expect(await ui.find({ key: ROW('Errors', 'Giftcard', 'Activation', 'Production'), text: /Production/ })).toBeDefined()
+})
+
 test('every Datadog priority, P1 to P5, has its own icon and a count in the header', async ($, on) => {
   const all = { ...RESULT, problems: [1, 2, 3, 4, 5].map(n => problem(`Svc${n}`, 'Api', 'Production', `Label ${n}`, n, 'logs', String(n), 'above 1', { raw: n })) }
   const { ui } = await mounted($, on, all)
@@ -218,10 +230,10 @@ test('one card per name and environment, the most urgent first, a row per query 
   // The count is of services, so its icon is a service in the priority's colour.
   expect(JSON.stringify(counted).match(/\d+ (High|Medium|Low) services?/g)).toEqual(['1 High service', '1 Medium service', '1 Low service'])
   const cards = (await ui.findAll({ type: 'Box' })).map((b: any) => String(b.key)).filter(k => /^card:[^:]+$/.test(k))
-  expect(cards).toEqual(['card:API@Production', 'card:Worker@Staging'])
+  expect(cards).toEqual(['card:API', 'card:Worker'])
   // Watch cards carry no outline.
-  expect((await ui.findAll({ key: 'card:API@Production' }))[0].props.borderStyle).toBeUndefined()
-  expect(await ui.find({ key: 'card:API@Production', text: /API.*Production.*Error logs.*Slow requests/ })).toBeDefined()
+  expect((await ui.findAll({ key: 'card:API' }))[0].props.borderStyle).toBeUndefined()
+  expect(await ui.find({ key: 'card:API', text: /API.*2 alerts.*Error logs.*Production.*Slow requests.*Production/ })).toBeDefined()
   expect(await ui.find({ key: ROW('Error logs'), text: /72.*Error logs.*High, above 20/ })).toBeDefined()
 })
 test('priority, name and environment pickers narrow Watch; their choices come from the config', async ($, on) => {
@@ -234,14 +246,14 @@ test('priority, name and environment pickers narrow Watch; their choices come fr
   expect(await optionsOf(ui, 'names')).toEqual(['All repositories', 'API', 'Worker', 'Search'])
   expect(await optionsOf(ui, 'envs')).toEqual(['All environments', 'Production', 'Staging'])
   await choose(ui, 'priorities', 'Medium')
-  expect(await ui.find({ key: 'card:API@Production' })).toBeUndefined()
-  expect(await ui.find({ key: 'card:Worker@Staging' })).toBeDefined()
+  expect(await ui.find({ key: 'card:API' })).toBeUndefined()
+  expect(await ui.find({ key: 'card:Worker' })).toBeDefined()
   await choose(ui, 'priorities', '')
   await choose(ui, 'envs', 'Production')
-  expect(await ui.find({ key: 'card:Worker@Staging' })).toBeUndefined()
+  expect(await ui.find({ key: 'card:Worker' })).toBeUndefined()
   await choose(ui, 'envs', '')
   await choose(ui, 'names', 'Worker')
-  expect(await ui.find({ key: 'card:API@Production' })).toBeUndefined()
+  expect(await ui.find({ key: 'card:API' })).toBeUndefined()
 })
 test('in a narrow pane a row keeps its controls and puts its last runs beneath', async ($, on) => {
   const { ui } = await mounted($, on, RESULT, { ...PANE, props: { ...PANE.props, bodyColumns: 40 } })
@@ -251,16 +263,16 @@ test('in a narrow pane a row keeps its controls and puts its last runs beneath',
 })
 test('every service gets its heading, even alone in its card with one query', async ($, on) => {
   const { ui } = await mounted($, on)
-  expect(await ui.find({ key: 'svc:card:Worker@Staging:Queue' })).toBeDefined()
-  expect(await ui.find({ key: ROW('Queue depth', 'Worker@Staging', 'Queue'), text: /540.*Queue depth.*Medium, above/ })).toBeDefined()
-  expect(await ui.find({ key: 'svc:card:API@Production:Checkout' })).toBeDefined()
+  expect(await ui.find({ key: 'svc:card:Worker:Queue' })).toBeDefined()
+  expect(await ui.find({ key: ROW('Queue depth', 'Worker', 'Queue', 'Staging'), text: /540.*Queue depth.*Medium, above/ })).toBeDefined()
+  expect(await ui.find({ key: 'svc:card:API:Checkout' })).toBeDefined()
 })
 test('in a card with more than one service, every service gets a heading, one query or many', async ($, on) => {
   const mixed = { ...RESULT, problems: [...RESULT.problems, problem('API', 'Payments', 'Production', 'Warnings', 2, 'logs', '9', 'above 5')] }
   const { ui } = await mounted($, on, mixed)
-  expect(await ui.find({ key: 'svc:card:API@Production:Checkout' })).toBeDefined()
-  expect(await ui.find({ key: 'svc:card:API@Production:Payments' })).toBeDefined()
-  expect(await ui.find({ key: ROW('Warnings', 'API@Production', 'Payments'), text: /Warnings/ })).toBeDefined()
+  expect(await ui.find({ key: 'svc:card:API:Checkout' })).toBeDefined()
+  expect(await ui.find({ key: 'svc:card:API:Payments' })).toBeDefined()
+  expect(await ui.find({ key: ROW('Warnings', 'API', 'Payments'), text: /Warnings/ })).toBeDefined()
 })
 test('each row turns its own notifications off and on; the config can keep one off', async ($, on) => {
   const { ui, seen } = await mounted($, on)
@@ -272,12 +284,12 @@ test('each row turns its own notifications off and on; the config can keep one o
   expect(seen.quiet).toEqual([])
   // notify: false in the config: a mark, no toggle.
   expect(await ui.find({ key: 'bell:Worker|Queue|Staging|Queue depth' })).toBeUndefined()
-  expect(svgAlts((await ui.findAll({ key: ROW('Queue depth', 'Worker@Staging', 'Queue') }))[0])).toContain('notifications off in the config')
+  expect(svgAlts((await ui.findAll({ key: ROW('Queue depth', 'Worker', 'Queue', 'Staging') }))[0])).toContain('notifications off in the config')
 })
 test('a run stored before entries had names shows under its service', async ($, on) => {
   const old = { ...RESULT, problems: [{ service: 'checkout-api', alias: 'API', env: 'production', label: 'Error logs', source: 'logs', value: '72', link: 'x', query: 'q' }] }
   const { ui } = await mounted($, on, old)
-  expect(await ui.find({ key: 'card:API@production' })).toBeDefined()
+  expect(await ui.find({ key: 'card:API' })).toBeDefined()
 })
 
 test('history lists past runs with the window each checked, and opens one with its pinned links', async ($, on) => {
@@ -318,7 +330,7 @@ const at = (bodyColumns: number) => ({ ...PANE, props: { ...PANE.props, bodyColu
 const svgAlts = (node: any): string[] => node.type === 'Svg' ? [node.props.alt] : (node.children ?? []).flatMap((c: any) => (typeof c === 'string' ? [] : svgAlts(c)))
 const textOf = (node: any): string => (typeof node === 'string' ? node : (node.children ?? []).map(textOf).join(''))
 
-const ROW = (label: string, card = 'API@Production', service = 'Checkout') => `q:card:${card}:${service}:${label}`
+const ROW = (label: string, card = 'API', service = 'Checkout', env = 'Production') => `q:card:${card}:${service}:${label}@${env}`
 // Pick a dropdown's option: open it, press the option.
 const choose = async (ui: any, id: string, value: string) => { await ui.press({ key: id }); await ui.press({ key: `pick:${id}:${value}` }) }
 // A dropdown's option labels: open it, read them, close it.
@@ -975,8 +987,8 @@ test('environments grouped in the config are one choice in Watch, covering each 
   const { ui } = await mounted($, on, RESULT, PANE, config)
   expect(await optionsOf(ui, 'envs')).toEqual(['All environments', 'Production', 'Testing'])
   await choose(ui, 'envs', 'Production')
-  expect(await ui.find({ key: 'card:API@Production' })).toBeDefined()
-  expect(await ui.find({ key: 'card:Worker@Staging' })).toBeDefined()
+  expect(await ui.find({ key: 'card:API' })).toBeDefined()
+  expect(await ui.find({ key: 'card:Worker' })).toBeDefined()
 })
 const GROUPED = { ...EDITABLE, environments: { Production: ['Production', 'Canary'], Testing: ['Testing'] }, repos: [{ repo: 'acme/api', name: 'API', queries: [
   EDITABLE.repos[0]!.queries[0]!, { ...EDITABLE.repos[0]!.queries[0]!, env: 'Canary' }] }] }
@@ -1030,7 +1042,7 @@ test('priorities are High in danger, Medium in warning and Low muted, with no Pr
   // The priority icon is drawn in its tone; the word itself sits in the row's text.
   const ink = async (key: string) => JSON.stringify((await ui.findAll({ key }))[0])
   expect(await ink(ROW('Error logs'))).toContain('#C23A50')
-  expect(await ink(ROW('Queue depth', 'Worker@Staging', 'Queue'))).toContain('#926600')
+  expect(await ink(ROW('Queue depth', 'Worker', 'Queue', 'Staging'))).toContain('#926600')
   expect(await (await $.ui.mount(CONFIG)).find({ key: 'card:priorities' })).toBeUndefined()
 })
 test('in a narrow desktop pane a pull request puts its title first, then who, when, CI and reviewers', async ($, on) => {

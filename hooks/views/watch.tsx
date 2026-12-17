@@ -35,19 +35,24 @@ export type WatchProps = {
   }
 }
 
+// The environment's column, in cells; a longer name is cut.
+const ENV_CELLS = 18
+
 // One query over its line: its priority, the value as a link to Datadog, its label and alert line; under it what it
 // reads, the chart, since when and up or down; the bell and Investigate at the end.
 export function queryRow(k: Kit, card: string, p: Problem, look: { narrow: boolean; wide: boolean; off: boolean }, on: WatchProps['on']) {
   const { color } = k.tokens
-  const key = `${card}:${p.label}`
+  const key = `${card}:${p.label}@${p.env}`
   const t = p.trend
   const tone = toneOfRank(p.priority)
   // Up or down against the last run: what an on-call glance needs, not the threshold it crossed.
   const moved = p.raw != null && t?.previous != null && p.raw !== t.previous
     ? (p.raw > t.previous ? ['↑', color.danger] as const : ['↓', color.success] as const) : null
   const since = sinceText(p)
-  const detail = (charted(p) || since || t?.isNew || moved) && (
+  // The environment first, in a column of its own width, so it lines up down every card.
+  const detail = (
     <k.Box key={`detail:${key}`} flexDirection="row" columnGap={1} alignItems="center">
+      <k.Box key={`env:${key}`} width={ENV_CELLS} flexShrink={0}><k.Text dimColor wrap="truncate-end">{p.env}</k.Text></k.Box>
       {look.wide && k.Icon({ id: `source:${key}`, name: p.source === 'logs' ? 'log' : p.source, alt: p.source, glyph: '' })}
       {t?.isNew && k.Tag({ id: `new:${key}`, text: 'new', tone: 'info', emphasis: 'plain' })}
       {charted(p) && k.Sparkline({
@@ -68,7 +73,7 @@ export function queryRow(k: Kit, card: string, p: Problem, look: { narrow: boole
     leading: k.Icon({ id: `priority:${key}`, name: iconOfRank(p.priority), role: ROLE_OF[tone], alt: `${nameOf(p)} priority`, glyph: '' }),
     ref: { text: p.value, href: p.link, onOpen: on.open },
     count: [nameOf(p), p.alert].filter(Boolean).join(', '),
-    detail: detail || undefined, detailInline: true,
+    detail, detailInline: true,
     reveal: { pinned: true, slots: 2, children: <k.Box key={`actions:${key}`} flexDirection="row" columnGap={1} alignItems="center">{bell}{k.IconButton({ id: `inv:${entryKey(p)}`, icon: 'investigate', alt: 'Investigate', onPress: () => on.investigate(p) })}</k.Box> },
   })
 }
@@ -84,10 +89,11 @@ export function WatchView(k: Kit, p: WatchProps) {
   const refresh = (part: Part | 'all') => refreshLine(k, part, p.busy, p.since, () => on.refresh(part))
   const back = k.Action({ id: 'back', label: '← Latest', letter: 'back', onPress: on.back })
 
-  // One card per name and environment; the most urgent first, a query without priority after all that have one.
+  // One card per name, its services under it, the environment on each row; the most urgent first, a query without
+  // priority after all that have one.
   const rank = (q: Problem) => (q.priority == null ? Number.MAX_SAFE_INTEGER : q.priority)
-  const cards: Problem[][] = [...r.problems.reduce((all, q) => all.set(`${q.name}@${q.env}`, [...(all.get(`${q.name}@${q.env}`) ?? []), q]), new Map<string, Problem[]>()).values()]
-    .map(list => [...list].sort((a, b) => rank(a) - rank(b)))
+  const cards: Problem[][] = [...r.problems.reduce((all, q) => all.set(q.name, [...(all.get(q.name) ?? []), q]), new Map<string, Problem[]>()).values()]
+    .map(list => [...list].sort((a, b) => rank(a) - rank(b) || a.env.localeCompare(b.env) || a.label.localeCompare(b.label)))
   cards.sort((a, b) => rank(a[0]!) - rank(b[0]!) || a[0]!.name.localeCompare(b[0]!.name))
 
   return (
@@ -151,18 +157,18 @@ export function WatchView(k: Kit, p: WatchProps) {
       {r.checkedAt && r.status !== 'failed' && cards.length === 0 && k.Notice({ id: 'clear', tone: 'success', title: 'All clear', text: 'No query crossed its alert line' })}
       {cards.map((list, i) => {
         const first = list[0]!
-        const id = `card:${first.name}@${first.env}`
-        // A card: name and environment under its most urgent priority, then one row per query over its line.
-        // No outline: the title row and the whitespace above it set a card apart.
+        const id = `card:${first.name}`
+        // A card: the name with its most urgent priority and how many queries are over, then a heading per service and
+        // a row per query. No outline: the divider above it sets a card apart.
         return (
           <Box key={id} flexDirection="column">
             {i > 0 && k.Divider({ id: `rule:${id}`, direction: 'horizontal' })}
             <Box key={`head:${id}`} flexDirection="row" alignItems="center" columnGap={2}>
               <Box key={`title:${id}`} flexGrow={1} minWidth={0}><Text bold>{first.name}</Text></Box>
               <Box key={`card-tags:${id}`} flexDirection="row" columnGap={2} alignItems="center" flexShrink={0}>
-                {/* Words, not boxed tags: the priority in its tone, the environment dim. */}
+                {/* Words, not boxed tags: the worst priority in its tone, the count dim. */}
                 <Text key={`${id}:priority`} color={k.tokens.color[ROLE_OF[toneOfRank(first.priority)]]}>{nameOf(first)}</Text>
-                <Text key={`${id}:env`} dimColor>{first.env}</Text>
+                <Text key={`${id}:count`} dimColor>{plural(list.length, 'alert')}</Text>
               </Box>
             </Box>
             {/* Every service gets its heading, one query or many, so every card reads the same way. */}
