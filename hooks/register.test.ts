@@ -234,7 +234,7 @@ test('one card per name and environment, the most urgent first, a row per query 
   // Watch cards carry no outline.
   expect((await ui.findAll({ key: 'card:API' }))[0].props.borderStyle).toBeUndefined()
   expect(await ui.find({ key: 'card:API', text: /API.*2 alerts.*Error logs.*Production.*Slow requests.*Production/ })).toBeDefined()
-  expect(await ui.find({ key: ROW('Error logs'), text: /72.*Error logs.*High, above 20/ })).toBeDefined()
+  expect(await ui.find({ key: ROW('Error logs'), text: /72.*Error logs.*above 20/ })).toBeDefined()
 })
 test('priority, name and environment pickers narrow Watch; their choices come from the config', async ($, on) => {
   const config = { repos: [
@@ -264,7 +264,7 @@ test('in a narrow pane a row keeps its controls and puts its last runs beneath',
 test('every service gets its heading, even alone in its card with one query', async ($, on) => {
   const { ui } = await mounted($, on)
   expect(await ui.find({ key: 'svc:card:Worker:Queue' })).toBeDefined()
-  expect(await ui.find({ key: ROW('Queue depth', 'Worker', 'Queue', 'Staging'), text: /540.*Queue depth.*Medium, above/ })).toBeDefined()
+  expect(await ui.find({ key: ROW('Queue depth', 'Worker', 'Queue', 'Staging'), text: /540.*Queue depth.*above/ })).toBeDefined()
   expect(await ui.find({ key: 'svc:card:API:Checkout' })).toBeDefined()
 })
 test('in a card with more than one service, every service gets a heading, one query or many', async ($, on) => {
