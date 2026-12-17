@@ -51,6 +51,8 @@ const WARN_AT = 0.8
 // The chart below medium, in px: also the width the `new` tag's slot keeps, so the columns after it stay put.
 const CHART_SMALL = 48
 const TIGHT_COLUMNS = 32
+// Cells a row's detail loses to the card's padding and the type icon beside it.
+const DETAIL_INSET = 4
 const TREND_CELLS = 13
 const SINCE_CELLS = 11
 const MEDIUM_TREND_CELLS = 10
@@ -61,7 +63,7 @@ const gap = (k: Kit, id: string) => <k.Box key={`gap:${id}`} height={0.5} flexSh
 
 // One query over its line: its priority, the value as a link to Datadog, its label and alert line; under it what it
 // reads, the chart, since when and up or down; the bell and Investigate at the end.
-export function queryRow(k: Kit, card: string, p: Problem, look: { narrow: boolean; wide: boolean; inline: boolean; tight: boolean; off: boolean }, on: WatchProps['on']) {
+export function queryRow(k: Kit, card: string, p: Problem, look: { narrow: boolean; wide: boolean; inline: boolean; tight: boolean; off: boolean; columns: number }, on: WatchProps['on']) {
   const { color } = k.tokens
   const key = `${card}:${p.label}@${p.env}`
   const t = p.trend
@@ -103,15 +105,16 @@ export function queryRow(k: Kit, card: string, p: Problem, look: { narrow: boole
   // Medium and wide have the room for one line. Narrower, the pieces flow and wrap where the width ends, so nothing is cut and no
   // column stays empty; in a side pane the buttons are the last piece of the flow instead of a column of their own.
   const detail = flowing ? (
-    // Three fixed lines: the name; priority and environment, whole, with the buttons at the right end in a side pane; the chart,
-    // threshold and since.
-    <k.Box key={`detail:${key}`} flexDirection="column">
-      <k.Box flexDirection="row" columnGap={1} alignItems="center" justifyContent="space-between">
-        <k.Box flexDirection="row" columnGap={1} alignItems="center" flexShrink={look.tight ? 1 : 0} minWidth={0}>{bars}{envCell}</k.Box>
-        {look.tight && actions}
+    // Three fixed lines. A side pane: the name; priority and environment with the buttons at the right edge; the chart, threshold
+    // and since. Narrow: the buttons stay beside the name, the chart takes the right end of line two, the rest is line three.
+    // The detail takes the row's whole width (the row less its type icon and padding), so the right edge is the same on every row.
+    <k.Box key={`detail:${key}`} flexDirection="column" width={look.columns - DETAIL_INSET}>
+      <k.Box flexDirection="row" columnGap={1} alignItems="center" justifyContent="space-between" flexGrow={1}>
+        <k.Box flexDirection="row" columnGap={1} alignItems="center" flexShrink={1} minWidth={0}>{bars}{envCell}</k.Box>
+        {look.tight ? actions : trend}
       </k.Box>
       {gap(k, `detail-mid:${key}`)}
-      <k.Box flexDirection="row" columnGap={1} alignItems="center">{trend}{overArrow}{sinceSlot}</k.Box>
+      <k.Box flexDirection="row" flexWrap="wrap" columnGap={1} alignItems="center">{look.tight && trend}{overArrow}{sinceSlot}</k.Box>
     </k.Box>
   ) : (
     <k.Box key={`detail:${key}`} flexDirection="row" columnGap={look.wide ? 2 : 1} alignItems="center">{bars}{envCell}{trend}{overArrow}{sinceSlot}</k.Box>
@@ -247,7 +250,7 @@ export function WatchView(k: Kit, p: WatchProps) {
                     <Box key={`slot:${id}:${service}:${q.label}@${q.env}`} flexDirection="column">
                       {gap(k, `row-gap:${id}:${service}:${q.label}@${q.env}`)}
                       {at > 0 && <>{k.Divider({ id: `row-rule:${id}:${service}:${q.label}@${q.env}`, direction: 'horizontal', variant: 'dashed', tone: 'strong' })}{gap(k, `row-rule-gap:${id}:${service}:${q.label}@${q.env}`)}</>}
-                      {queryRow(k, `${id}:${service}`, q, { narrow, wide, inline, tight, off: p.quiet.includes(entryKey(q)) }, on)}
+                      {queryRow(k, `${id}:${service}`, q, { narrow, wide, inline, tight, columns: p.columns ?? k.columns, off: p.quiet.includes(entryKey(q)) }, on)}
                     </Box>
                   ))}
                 </Box>
