@@ -77,7 +77,7 @@ export function queryRow(k: Kit, card: string, p: Problem, look: { narrow: boole
         threshold: p.threshold ?? undefined,
         // Normal under 80% of the line, a warning from there, an error past it: the colour says how close the run got.
         zones: p.threshold == null ? undefined : [{ from: p.threshold * WARN_AT, role: 'warning' }, { from: p.threshold, role: 'danger' }],
-        alt: `${p.label} over the last ${plural(t!.values.length, 'run')}`, width: look.narrow ? 56 : 96, height: 24,
+        alt: `${p.label} over the last ${plural(t!.values.length, 'run')}`, width: look.tight ? 56 : look.narrow ? 40 : 96, height: 24,
       })}</k.Box>}
     </k.Box>
   )
@@ -109,7 +109,7 @@ export function queryRow(k: Kit, card: string, p: Problem, look: { narrow: boole
     detail, detailPlacement: look.wide ? 'inline' : 'below', nameWidth: look.wide ? NAME_CELLS : undefined,
     // The value is what the owner scans for: a column of its own width, in the text colour, bold.
     // In a side pane the detail starts at the row's left edge and no chevron slot is kept: every pixel goes to the information.
-    detailAlign: look.tight ? 'start' : 'name', reserve: { chevron: false },
+    detailAlign: flowing ? 'start' : 'name', reserve: { chevron: false },
     refWidth: look.narrow || look.tight ? undefined : 5, refEmphasis: 'strong',
     // In a side pane the buttons would eat the width the information needs: they go on a line of their own, under it.
     reveal: look.tight ? undefined : { pinned: true, slots: 2, children: actions },
