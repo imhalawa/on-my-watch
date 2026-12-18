@@ -12,6 +12,7 @@ import { spacer } from './spacer'
 const indent = (k: Surface, id: string, px: number) => k.can.draw ? spacer(k, id, px) : <k.Box key={`pad:${id}`} width={px / 8} flexShrink={0} />
 
 const ROW = 24 / 18
+const ACTIONS_CELLS = 7
 const CHART_CELLS = 12
 
 const ROLE: Record<MetricTrend, ColorRole> = { up: 'danger', down: 'success', flat: 'muted' }
@@ -43,8 +44,8 @@ const columns = (rows: readonly MetricRow[]) => ({
 })
 type Columns = ReturnType<typeof columns>
 
-const cell = (k: Surface, id: string, width: number, child: any, end = false) =>
-  width > 0 && <k.Box key={id} width={width} flexShrink={0} justifyContent={end ? 'flex-end' : 'flex-start'} alignItems="center">{child}</k.Box>
+const cell = (k: Surface, id: string, width: number, child: any, end = false, shrink = 0) =>
+  width > 0 && <k.Box key={id} width={width} flexShrink={shrink} minWidth={shrink ? 0 : undefined} justifyContent={end ? 'flex-end' : 'flex-start'} alignItems="center">{child}</k.Box>
 
 function arrow(k: Surface, id: string, t: NonNullable<MetricRow['trend']>) {
   const role = ROLE[t.direction]
@@ -92,10 +93,10 @@ function line(k: Surface, r: MetricRow, c: Columns, narrow: boolean) {
   const head = [
     chevron(k, r), lead,
     cell(k, `count:${r.id}`, c.count, count(k, r), true),
-    cell(k, `label:${r.id}`, c.label, text(k, r.label)),
+    cell(k, `label:${r.id}`, c.label, text(k, r.label), false, 1),
     priority,
   ]
-  const actions = <k.Box key={`actions:${r.id}`} flexGrow={1} flexDirection="row" justifyContent="flex-end" alignItems="center" columnGap={1}>{r.actions}</k.Box>
+  const actions = <k.Box key={`actions:${r.id}`} flexGrow={1} flexShrink={0} flexDirection="row" justifyContent="flex-end" alignItems="center" columnGap={1}>{r.actions}</k.Box>
   const row = (id: string, kids: any[], wrap = false) => <k.Box key={`${id}:${r.id}`} flexDirection="row" alignItems="center" columnGap={1} minHeight={ROW} flexWrap={wrap ? 'wrap' : 'nowrap'}>{kids}</k.Box>
   if (!narrow) return row('line', [...head, env, alert, chart, since, actions])
   const second = [indent(k, `indent:${r.id}`, 24 + 16 + 8), <k.Box key={`wrap:${r.id}`} flexDirection="row" flexWrap="wrap" alignItems="center" columnGap={1} flexShrink={1} flexGrow={1} minWidth={0}>{[env, alert, chart, since]}</k.Box>]
@@ -107,9 +108,15 @@ function line(k: Surface, r: MetricRow, c: Columns, narrow: boolean) {
   )
 }
 
+// The width one line needs: chevron, icon, every column, the actions and the one-cell gaps between them.
+const fits = (k: Surface, c: Columns, available: number) => {
+  const parts = [3, 2, c.count, c.label, c.priority + (k.can.draw ? 4 : 2), c.env, c.alert, c.chart, c.since + (c.trend ? 2 : 0), ACTIONS_CELLS].filter(n => n > 0)
+  return parts.reduce((a, b) => a + b, 0) + parts.length - 1 <= available
+}
+
 export function metricRows(k: Surface, p: MetricRowsProps) {
   const c = columns(p.rows)
-  const narrow = k.breakpoint === 'narrow'
+  const narrow = k.breakpoint === 'narrow' || !fits(k, c, p.columns ?? k.columns)
   return (
     <k.Box key={`metric-rows:${p.id}`} flexDirection="column">
       {p.rows.map((r, i) => (

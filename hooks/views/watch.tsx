@@ -210,6 +210,7 @@ export function WatchView(k: Kit, p: WatchProps) {
                   {service && services.length > 1 && <Text key={`svc-name:${id}:${service}`} {...k.tokens.type.caption} dimColor wrap="truncate-end">{service}</Text>}
                   {k.MetricRows({
                     id: `rows:${id}:${service}`,
+                    columns: p.columns,
                     rows: list.filter(q => (q.service ?? '') === service)
                       .map(q => metricRow(k, `${id}:${service}`, q, { off: p.quiet.includes(entryKey(q)), open: (p.expanded ?? []).includes(entryKey(q)), same, allNew }, on)),
                   })}
