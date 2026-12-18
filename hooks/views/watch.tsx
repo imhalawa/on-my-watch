@@ -58,7 +58,7 @@ export function metricRow(k: Kit, card: string, p: Problem, look: { off: boolean
   return {
     id: key,
     leading: k.Icon({ id: `type:${key}`, name: p.source === 'logs' ? 'log' : p.source, role: ROLE_OF[tone], alt: p.source, glyph: '' }),
-    count: p.value,
+    count: { text: p.value, href: p.link, onOpen: on.open },
     label: p.label,
     priority: { icon: priorityIcon(p.priority), role: ROLE_OF[tone], text: nameOf(p) },
     env: p.env,

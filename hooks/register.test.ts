@@ -455,9 +455,9 @@ test('in the terminal a value opens its Datadog query on press, so a terminal wi
   const { seen } = await mounted($, on)
   const terminal = await $.ui.mount({ ...PANE, surface: 'terminal' } as any)
   expect(await terminal.find({ type: 'Link' })).toBeUndefined()
-  const value = (await terminal.findAll({ key: `ref:q:${ROW('Error logs').slice(2)}` }))[0]
+  const value = (await terminal.findAll({ key: `count:${ROW("Error logs").slice("metric-row:".length)}`, type: 'Button' }))[0]
   expect([value.type, value.props.label]).toEqual(['Button', '72'])
-  await terminal.press({ key: `ref:q:${ROW('Error logs').slice(2)}` })
+  await terminal.press({ key: `count:${ROW("Error logs").slice("metric-row:".length)}` })
   expect(seen.runs).toContainEqual(['open', 'https://app.datadoghq.com/Error%20logs'])
 })
 test('in the terminal a pull request\'s title opens it on press; its author is plain text', async ($, on) => {

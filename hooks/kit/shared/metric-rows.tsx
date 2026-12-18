@@ -1,4 +1,5 @@
 import { Divider } from '../components/divider'
+import { TextLink } from '../components/text-link'
 import { IconButton } from '../components/icon-button'
 import type { MetricRow, MetricRowsProps, MetricTrend } from '../components/metric-rows/types'
 import { Icon } from '../primitives/icon'
@@ -12,7 +13,6 @@ const indent = (k: Surface, id: string, px: number) => k.can.draw ? spacer(k, id
 
 const ROW = 24 / 18
 const CHART_CELLS = 12
-const NARROW_ALERT_COLUMNS = 40
 
 const ROLE: Record<MetricTrend, ColorRole> = { up: 'danger', down: 'success', flat: 'muted' }
 const GLYPH: Record<MetricTrend, string> = { up: '↑', down: '↓', flat: '→' }
@@ -22,11 +22,17 @@ const PATH: Record<MetricTrend, string> = {
   flat: 'M3 8h10M9 4l4 4-4 4',
 }
 
-const longest = (rows: readonly MetricRow[], of: (r: MetricRow) => string | undefined) => Math.max(0, ...rows.map(r => of(r)?.length ?? 0))
+const countText = (c: MetricRow['count']) => (typeof c === 'string' ? c : c.text)
+
+// Proportional text is wider than one cell a character for some words ('new' is 25px), so every text column keeps one cell spare.
+const longest = (rows: readonly MetricRow[], of: (r: MetricRow) => string | undefined) => {
+  const n = Math.max(0, ...rows.map(r => of(r)?.length ?? 0))
+  return n > 0 ? n + 1 : 0
+}
 
 // Every row reads the widest value of the whole list, so the columns line up.
 const columns = (rows: readonly MetricRow[]) => ({
-  count: longest(rows, r => r.count),
+  count: longest(rows, r => countText(r.count)),
   label: longest(rows, r => r.label),
   priority: longest(rows, r => r.priority?.text),
   env: longest(rows, r => r.env),
@@ -58,11 +64,16 @@ function chevron(k: Surface, r: MetricRow) {
 
 const text = (k: Surface, s: string | undefined, role?: ColorRole) => s ? <k.Text {...(k.can.draw ? k.tokens.type.caption : {})} {...(role ? { color: k.tokens.color[role] } : {})} wrap="truncate-end">{s}</k.Text> : null
 
+// A linked count opens its address and stays right-aligned in its column.
+const count = (k: Surface, r: MetricRow) => typeof r.count === 'string'
+  ? text(k, r.count)
+  : TextLink(k, { id: `count:${r.id}`, text: r.count.text, href: r.count.href, onOpen: r.count.onOpen, role: 'info', strong: true })
+
 function line(k: Surface, r: MetricRow, c: Columns, narrow: boolean) {
   const { color } = k.tokens
   const open = !!r.chevron?.open
   const lead = <k.Box key={`lead:${r.id}`} width={2} flexShrink={0} alignItems="center" justifyContent="center">{r.leading}</k.Box>
-  const priority = cell(k, `priority:${r.id}`, c.priority + 4, r.priority && (
+  const priority = cell(k, `priority:${r.id}`, c.priority + (k.can.draw ? 4 : 2), r.priority && (
     <k.Box flexDirection="row" columnGap={1} alignItems="center">
       {Icon(k, { id: `priority:${r.id}`, name: r.priority.icon, role: r.priority.role })}
       <k.Text {...(k.can.draw ? k.tokens.type.caption : {})} bold color={color[r.priority.role]}>{r.priority.text}</k.Text>
@@ -80,14 +91,14 @@ function line(k: Surface, r: MetricRow, c: Columns, narrow: boolean) {
   const env = cell(k, `env:${r.id}`, c.env, text(k, r.env, 'muted'))
   const head = [
     chevron(k, r), lead,
-    cell(k, `count:${r.id}`, c.count, text(k, r.count, undefined), true),
+    cell(k, `count:${r.id}`, c.count, count(k, r), true),
     cell(k, `label:${r.id}`, c.label, text(k, r.label)),
     priority,
   ]
   const actions = <k.Box key={`actions:${r.id}`} flexGrow={1} flexDirection="row" justifyContent="flex-end" alignItems="center" columnGap={1}>{r.actions}</k.Box>
   const row = (id: string, kids: any[], wrap = false) => <k.Box key={`${id}:${r.id}`} flexDirection="row" alignItems="center" columnGap={1} minHeight={ROW} flexWrap={wrap ? 'wrap' : 'nowrap'}>{kids}</k.Box>
   if (!narrow) return row('line', [...head, env, alert, chart, since, actions])
-  const second = [indent(k, `indent:${r.id}`, 24 + 16 + 8), <k.Box key={`wrap:${r.id}`} flexDirection="row" flexWrap="wrap" alignItems="center" columnGap={1} flexShrink={1} flexGrow={1} minWidth={0}>{[env, ...((k.columns >= NARROW_ALERT_COLUMNS) ? [alert] : []), chart, since]}</k.Box>]
+  const second = [indent(k, `indent:${r.id}`, 24 + 16 + 8), <k.Box key={`wrap:${r.id}`} flexDirection="row" flexWrap="wrap" alignItems="center" columnGap={1} flexShrink={1} flexGrow={1} minWidth={0}>{[env, alert, chart, since]}</k.Box>]
   return (
     <k.Box key={`narrow:${r.id}`} flexDirection="column">
       {row('line', [...head, actions])}
