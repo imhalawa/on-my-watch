@@ -250,7 +250,7 @@ export function WatchView(k: Kit, p: WatchProps) {
                       : <Text {...k.tokens.type.caption} dimColor>{r.problems.length ? 'Nothing urgent' : 'Checked'}</Text>}
                 </Box>
                 {picker('window', 'window', p.windows, p.window)}
-                {headInline && <>{picker('priorities', 'priorities', p.priorities, p.priority)}{picker('names', 'names', p.names, p.name)}{picker('envs', 'envs', p.envs, p.env)}</>}
+                {headInline && [picker('priorities', 'priorities', p.priorities, p.priority), picker('names', 'names', p.names, p.name), picker('envs', 'envs', p.envs, p.env)]}
                 {r.checkedAt && wide && <Text key="checked" {...k.tokens.type.caption} dimColor>{refreshed(r.checkedAt)}</Text>}
               </Box>
               <Box flexDirection="row" columnGap={1} alignItems="center" flexShrink={0} flexGrow={1} justifyContent={wide ? 'flex-end' : 'space-between'}>
