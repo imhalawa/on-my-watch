@@ -45,6 +45,8 @@ const NAME_CELLS = 28
 const MEDIUM_NAME_CELLS = 20
 // Cells a one-line row spends on its card's padding and on the two buttons at its end.
 const INLINE_PAD = 4
+// Columns the header needs to hold the counts, the window and the three filters (short names), the time and the icons on one line.
+const HEADER_COLUMNS = 88
 const BUTTON_CELLS = 8
 const ALERT_CELLS = 6
 // An environment such as `Legacy production` is about 16 characters: a medium row keeps room for it.
@@ -201,6 +203,8 @@ export function WatchView(k: Kit, p: WatchProps) {
   const need = INLINE_PAD + 2 + fit.name + 3 + fit.env + (slots.trend ? MARK_CELLS + 1 : 0) + (slots.alert ? ALERT_CELLS + 3 : 0)
     + (slots.since ? MEDIUM_SINCE_CELLS + 1 : 0) + BUTTON_CELLS
   const inline = wide || (!narrow && (p.columns ?? k.columns) >= need)
+  // The filters share the header's line once it has room for the counts, the four dropdowns, the time and the two icons.
+  const headInline = wide || (p.columns ?? k.columns) >= HEADER_COLUMNS
   const sameNote = [same.alert, same.since, allNew ? 'all new' : ''].filter(Boolean).join('  ')
   cards.sort((a, b) => rank(a[0]!) - rank(b[0]!) || a[0]!.name.localeCompare(b[0]!.name))
 
@@ -246,6 +250,7 @@ export function WatchView(k: Kit, p: WatchProps) {
                       : <Text {...k.tokens.type.caption} dimColor>{r.problems.length ? 'Nothing urgent' : 'Checked'}</Text>}
                 </Box>
                 {picker('window', 'window', p.windows, p.window)}
+                {headInline && <>{picker('priorities', 'priorities', p.priorities, p.priority)}{picker('names', 'names', p.names, p.name)}{picker('envs', 'envs', p.envs, p.env)}</>}
                 {r.checkedAt && wide && <Text key="checked" {...k.tokens.type.caption} dimColor>{refreshed(r.checkedAt)}</Text>}
               </Box>
               <Box flexDirection="row" columnGap={1} alignItems="center" flexShrink={0} flexGrow={1} justifyContent={wide ? 'flex-end' : 'space-between'}>
@@ -258,7 +263,7 @@ export function WatchView(k: Kit, p: WatchProps) {
                 </Box>
               </Box>
             </Box>
-            {<>
+            {!headInline && <>
               {gap(k, 'filters')}
               <Box key="filters" flexDirection="row" flexWrap="wrap" columnGap={1} rowGap={1} alignItems="center" paddingX={1}>
                 {picker('priorities', 'priorities', p.priorities, p.priority)}
