@@ -13,7 +13,11 @@ const indent = (k: Surface, id: string, px: number) => k.can.draw ? spacer(k, id
 
 const ROW = 24 / 18
 const ACTIONS_CELLS = 7
+const TEXT_ACTIONS_CELLS = 17
+const actionsCells = (k: Surface) => k.can.draw ? ACTIONS_CELLS : TEXT_ACTIONS_CELLS
 const CHART_CELLS = 12
+const MIN_LABEL = 10
+const MIN_NARROW_LABEL = 4
 
 const ROLE: Record<MetricTrend, ColorRole> = { up: 'danger', down: 'success', flat: 'muted' }
 const GLYPH: Record<MetricTrend, string> = { up: '↑', down: '↓', flat: '→' }
@@ -44,8 +48,8 @@ const columns = (rows: readonly MetricRow[]) => ({
 })
 type Columns = ReturnType<typeof columns>
 
-const cell = (k: Surface, id: string, width: number, child: any, end = false, shrink = 0) =>
-  width > 0 && <k.Box key={id} width={width} flexShrink={shrink} minWidth={shrink ? 0 : undefined} justifyContent={end ? 'flex-end' : 'flex-start'} alignItems="center">{child}</k.Box>
+const cell = (k: Surface, id: string, width: number, child: any, end = false) =>
+  width > 0 && <k.Box key={id} width={width} flexShrink={0} justifyContent={end ? 'flex-end' : 'flex-start'} alignItems="center">{child}</k.Box>
 
 function arrow(k: Surface, id: string, t: NonNullable<MetricRow['trend']>) {
   const role = ROLE[t.direction]
@@ -55,12 +59,13 @@ function arrow(k: Surface, id: string, t: NonNullable<MetricRow['trend']>) {
 }
 
 function chevron(k: Surface, r: MetricRow) {
-  if (!r.chevron) return <k.Box key={`chevron:${r.id}`} width={3} flexShrink={0} />
+  const slot = (child?: any) => <k.Box key={`chevron-slot:${r.id}`} width={3} flexShrink={0} alignItems="center" justifyContent="center">{child}</k.Box>
+  if (!r.chevron) return slot()
   const { open, onToggle } = r.chevron
   const alt = `${open ? 'Close' : 'Open'} ${r.label}`
-  return k.can.draw
+  return slot(k.can.draw
     ? IconButton(k, { id: `chevron:${r.id}`, icon: open ? 'chevron-down' : 'chevron-right', alt, onPress: onToggle })
-    : <k.Button key={`chevron:${r.id}`} plain label={alt} onPress={onToggle}><k.Text dimColor>{open ? '▾ ' : '▸ '}</k.Text></k.Button>
+    : <k.Button key={`chevron:${r.id}`} plain label={alt} onPress={onToggle}><k.Text dimColor>{open ? '▾ ' : '▸ '}</k.Text></k.Button>)
 }
 
 const text = (k: Surface, s: string | undefined, role?: ColorRole) => s ? <k.Text {...(k.can.draw ? k.tokens.type.caption : {})} {...(role ? { color: k.tokens.color[role] } : {})} wrap="truncate-end">{s}</k.Text> : null
@@ -70,7 +75,7 @@ const count = (k: Surface, r: MetricRow) => typeof r.count === 'string'
   ? text(k, r.count)
   : TextLink(k, { id: `count:${r.id}`, text: r.count.text, href: r.count.href, onOpen: r.count.onOpen, role: 'info', strong: true })
 
-function line(k: Surface, r: MetricRow, c: Columns, narrow: boolean) {
+function line(k: Surface, r: MetricRow, c: Columns, narrow: boolean, labelWidth: number) {
   const { color } = k.tokens
   const open = !!r.chevron?.open
   const lead = <k.Box key={`lead:${r.id}`} width={2} flexShrink={0} alignItems="center" justifyContent="center">{r.leading}</k.Box>
@@ -93,36 +98,43 @@ function line(k: Surface, r: MetricRow, c: Columns, narrow: boolean) {
   const head = [
     chevron(k, r), lead,
     cell(k, `count:${r.id}`, c.count, count(k, r), true),
-    cell(k, `label:${r.id}`, c.label, text(k, r.label), false, 1),
+    cell(k, `label:${r.id}`, labelWidth, text(k, r.label)),
     priority,
   ]
-  const actions = <k.Box key={`actions:${r.id}`} flexGrow={1} flexShrink={0} flexDirection="row" justifyContent="flex-end" alignItems="center" columnGap={1}>{r.actions}</k.Box>
+  const actions = <k.Box key={`actions:${r.id}`} flexGrow={1} flexShrink={0} minWidth={actionsCells(k)} flexDirection="row" justifyContent="flex-end" alignItems="center" columnGap={1}>{r.actions}</k.Box>
   const row = (id: string, kids: any[], wrap = false) => <k.Box key={`${id}:${r.id}`} flexDirection="row" alignItems="center" columnGap={1} minHeight={ROW} flexWrap={wrap ? 'wrap' : 'nowrap'}>{kids}</k.Box>
   if (!narrow) return row('line', [...head, env, alert, chart, since, actions])
-  const second = [indent(k, `indent:${r.id}`, 24 + 16 + 8), <k.Box key={`wrap:${r.id}`} flexDirection="row" flexWrap="wrap" alignItems="center" columnGap={1} flexShrink={1} flexGrow={1} minWidth={0}>{[env, alert, chart, since]}</k.Box>]
+  const sub = (id: string, kids: any[]) => <k.Box key={`${id}:${r.id}`} flexDirection="row" alignItems="center" minHeight={ROW}>{[indent(k, `${id}-indent:${r.id}`, 24 + 16 + 8), <k.Box key={`${id}-wrap:${r.id}`} flexDirection="row" flexWrap="wrap" alignItems="center" columnGap={1} flexShrink={1} flexGrow={1} minWidth={0}>{kids}</k.Box>]}</k.Box>
   return (
     <k.Box key={`narrow:${r.id}`} flexDirection="column">
-      {row('line', [...head, actions])}
-      {row('second', second)}
+      {row('line', k.can.draw ? [...head, actions] : head)}
+      {(c.env > 0 || c.alert > 0) && sub('second', [env, alert])}
+      {(c.chart > 0 || c.since > 0 || !k.can.draw) && sub('third', k.can.draw ? [chart, since] : [chart, since, actions])}
     </k.Box>
   )
 }
 
-// The width one line needs: chevron, icon, every column, the actions and the one-cell gaps between them.
-const fits = (k: Surface, c: Columns, available: number) => {
-  const parts = [3, 2, c.count, c.label, c.priority + (k.can.draw ? 4 : 2), c.env, c.alert, c.chart, c.since + (c.trend ? 2 : 0), ACTIONS_CELLS].filter(n => n > 0)
-  return parts.reduce((a, b) => a + b, 0) + parts.length - 1 <= available
+const gaps = (parts: number[]) => parts.filter(n => n > 0).reduce((a, b) => a + b + 1, -1)
+
+// One decision for the whole list, from the columns the host gives the surface: one line when the label keeps at least MIN_LABEL cells, else two.
+const layout = (k: Surface, c: Columns) => {
+  const priority = c.priority + (k.can.draw ? 4 : 2)
+  const rest = (parts: number[]) => gaps([3, 2, c.count, ...parts, actionsCells(k)])
+  const one = rest([priority, c.env, c.alert, c.chart, c.since + (c.trend ? 2 : 0)])
+  const wide = k.breakpoint !== 'narrow' && one + 1 + Math.min(c.label, MIN_LABEL) <= k.columns
+  const used = wide ? one : gaps([3, 2, c.count, priority, ...(k.can.draw ? [ACTIONS_CELLS] : [])])
+  return { narrow: !wide, labelWidth: Math.max(MIN_NARROW_LABEL, Math.min(c.label, k.columns - used - 1)) }
 }
 
 export function metricRows(k: Surface, p: MetricRowsProps) {
   const c = columns(p.rows)
-  const narrow = k.breakpoint === 'narrow' || !fits(k, c, p.columns ?? k.columns)
+  const { narrow, labelWidth } = layout(k, c)
   return (
     <k.Box key={`metric-rows:${p.id}`} flexDirection="column">
       {p.rows.map((r, i) => (
         <k.Box key={`metric-row:${r.id}`} flexDirection="column">
           {i > 0 && Divider(k, { id: `divider:${r.id}`, direction: 'horizontal', tone: 'dim' })}
-          {line(k, r, c, narrow)}
+          {line(k, r, c, narrow, labelWidth)}
           {r.chevron?.open && r.detail && (
             <k.Box key={`detail:${r.id}`} flexDirection="row">
               {indent(k, `detail-indent:${r.id}`, 24 + 16 + 16)}

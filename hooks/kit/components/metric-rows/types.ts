@@ -23,5 +23,4 @@ export type MetricRow = {
 export type MetricRowsProps = {
   id: string
   rows: readonly MetricRow[]
-  columns?: number
 }
