@@ -230,7 +230,7 @@ export function WatchView(k: Kit, p: WatchProps) {
           // Line one: what the last check found, History and Refresh; line two: what to show and check.
           <Box key="watch" flexDirection="column">
             <Box key="header" flexDirection="row" flexWrap="wrap" justifyContent="space-between" alignItems="center" columnGap={2} rowGap={1} paddingX={1}>
-              <Box flexDirection="row" flexShrink={1} minWidth={0} columnGap={1} rowGap={1} alignItems="center" flexWrap={narrow ? 'wrap' : 'nowrap'}>
+              <Box flexDirection="row" flexShrink={1} minWidth={0} columnGap={1} rowGap={1} alignItems="center" flexWrap={narrow ? 'wrap' : undefined}>
                 <Box key="status" flexShrink={0}>
                 {!r.checkedAt
                   ? <Text {...k.tokens.type.caption} dimColor>not checked yet</Text>
