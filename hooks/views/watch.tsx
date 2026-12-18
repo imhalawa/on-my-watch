@@ -49,6 +49,9 @@ export function metricRow(k: Kit, card: string, p: Problem, look: { off: boolean
   const key = `${card}:${p.label}@${p.env}`
   const t = p.trend
   const tone = toneOfRank(p.priority)
+  // Every colour of a row follows its priority: High in danger, Medium in warning, Low muted. A value under the line is neutral; from 80% of it up the line takes the priority's colour.
+  const lineRole = ROLE_OF[tone]
+  const nearRole = tone === 'danger' ? 'warning' as const : lineRole
   const direction = p.raw == null || t?.previous == null ? null : p.raw > t.previous ? 'up' as const : p.raw < t.previous ? 'down' as const : 'flat' as const
   // The signed change against the previous run: shown next to the arrow and said in its alt text.
   const delta = direction && direction !== 'flat' ? `${p.raw! > t!.previous! ? '+' : ''}${+(p.raw! - t!.previous!).toFixed(2)}` : undefined
@@ -67,10 +70,10 @@ export function metricRow(k: Kit, card: string, p: Problem, look: { off: boolean
     alert: p.alert === look.same?.alert ? undefined : p.alert || undefined,
     // The mark Veneer offers for the kind of query: a gauge for a current value, the zoned sparkline for a series of counts.
     chart: p.threshold == null ? undefined : p.source === 'metrics' && p.raw != null
-      ? k.Gauge({ id: `gauge:${key}`, value: p.raw, limit: p.threshold, alt: `${p.label} is ${p.raw}, limit ${p.threshold}` })
+      ? k.Gauge({ id: `gauge:${key}`, value: p.raw, limit: p.threshold, alt: `${p.label} is ${p.raw}, limit ${p.threshold}`, role: lineRole })
       : charted(p) ? k.Sparkline({
-        id: `spark:${key}`, values: fromStart(values), threshold: p.threshold, role: 'success', direction: 'above',
-        zones: [{ from: p.threshold * WARN_AT, role: 'warning' }, { from: p.threshold, role: 'danger' }], domain: [0, p.threshold * 1.5],
+        id: `spark:${key}`, values: fromStart(values), threshold: p.threshold, role: 'muted', direction: 'above',
+        zones: [{ from: p.threshold * WARN_AT, role: nearRole }, { from: p.threshold, role: lineRole }], domain: [0, p.threshold * 1.5],
         alt: `${p.label} over the last ${plural(values.length, 'run')}`, width: 96,
       }) : undefined,
     since: t?.isNew && !look.allNew ? 'new' : since,
@@ -79,8 +82,8 @@ export function metricRow(k: Kit, card: string, p: Problem, look: { off: boolean
     chevron: { open: look.open, onToggle: () => on.expand?.(entryKey(p)) },
     detail: look.open && values.length > 0 ? k.Chart({
       id: `chart:${key}`, title: 'runs', values, limit: p.threshold ?? undefined,
-      // Each run coloured by how close it got: normal under 80% of the line, a warning from there, danger at it.
-      roles: p.threshold == null ? undefined : values.map(v => (v == null ? undefined : v >= p.threshold! ? 'danger' : v >= p.threshold! * WARN_AT ? 'warning' : 'accent')),
+      // Each run coloured by how close it got: neutral under 80% of the line, then the row's priority colour.
+      roles: p.threshold == null ? undefined : values.map(v => (v == null ? undefined : v >= p.threshold! ? lineRole : v >= p.threshold! * WARN_AT ? nearRole : 'muted')),
       from: `-${values.length} runs`, to: 'now',
       alt: `${p.label} over the last ${plural(values.length, 'run')}${p.threshold == null ? '' : `, limit ${p.threshold}`}`,
     }) : undefined,
