@@ -76,7 +76,7 @@ const count = (k: Surface, r: MetricRow) => typeof r.count === 'string'
   ? <k.Text {...(k.can.draw ? k.tokens.type.caption : {})}>{r.count}</k.Text>
   : TextLink(k, { id: `count:${r.id}`, text: r.count.text, href: r.count.href, onOpen: r.count.onOpen, role: 'info', strong: true })
 
-// Where even the short first line of the two-line layout does not fit the word, the priority is its icon alone: the icon's shape and its alt name the level.
+// In the two-line layout the priority is its icon alone on a drawing surface: the icon's shape and its alt name the level.
 const priorityCells = (k: Surface, c: Columns, iconOnly: boolean) => iconOnly ? 3 : c.priority + (k.can.draw ? 4 : 2)
 
 function line(k: Surface, r: MetricRow, c: Columns, narrow: boolean, labelWidth: number, iconOnly: boolean) {
@@ -101,27 +101,35 @@ function line(k: Surface, r: MetricRow, c: Columns, narrow: boolean, labelWidth:
   const actions = <k.Box key={`actions:${r.id}`} width={actionsCells(k)} flexShrink={0} flexDirection="row" justifyContent="flex-end" alignItems="center" columnGap={1}>{r.actions}</k.Box>
   const row = (id: string, kids: any[], wrap = false) => <k.Box key={`${id}:${r.id}`} flexDirection="row" alignItems="center" columnGap={1} minHeight={ROW} flexWrap={wrap ? 'wrap' : 'nowrap'}>{kids}</k.Box>
   if (!narrow) return row('line', [...start, label, priority, env, alert, chart, since, trend, delta, actions])
-  const sub = (id: string, kids: any[]) => <k.Box key={`${id}:${r.id}`} flexDirection="row" alignItems="center" minHeight={ROW}>{[indent(k, `${id}-indent:${r.id}`, 24 + 16 + 8), <k.Box key={`${id}-wrap:${r.id}`} flexDirection="row" flexWrap="wrap" alignItems="center" columnGap={1} flexShrink={1} flexGrow={1} minWidth={0}>{kids}</k.Box>]}</k.Box>
+  // The second line holds only what the row has, left to right with no reserved cell, and wraps only when it must; the since, arrow and delta wrap together.
+  const has = (id: string, node: any) => node && <k.Box key={`${id}:${r.id}`} flexShrink={0} alignItems="center">{node}</k.Box>
+  const second = [
+    has('env', text(k, r.env, 'muted')), has('alert', text(k, r.alert)), has('chart', open ? null : r.chart),
+    has('since', (r.since || r.trend) && <k.Box flexDirection="row" alignItems="center" columnGap={1}>
+      {text(k, r.since, 'muted')}
+      {r.trend && arrow(k, `trend-mark:${r.id}`, r.trend)}
+      {text(k, r.trend?.delta, r.trend ? r.trend.role ?? ROLE[r.trend.direction] : undefined)}
+    </k.Box>),
+    ...(k.can.draw ? [] : [actions]),
+  ].filter(Boolean)
   return (
     <k.Box key={`narrow:${r.id}`} flexDirection="column">
-      {row('line', k.can.draw ? [...start, priority, <k.Box key={`gap:${r.id}`} flexGrow={1} />, actions] : [...start, priority])}
-      {sub('name', [label])}
-      {(c.env > 0 || c.alert > 0) && sub('second', [env, alert])}
-      {(c.chart > 0 || c.since > 0 || c.trend || c.delta > 0 || !k.can.draw) && sub('third', k.can.draw ? [chart, since, trend, delta] : [chart, since, trend, delta, actions])}
+      {row('line', [...start, label, priority, ...(k.can.draw ? [actions] : [])])}
+      {second.length > 0 && <k.Box key={`second:${r.id}`} flexDirection="row" alignItems="center" minHeight={ROW}>{[indent(k, `second-indent:${r.id}`, 24 + 16 + 8), <k.Box key={`second-wrap:${r.id}`} flexDirection="row" flexWrap="wrap" alignItems="center" columnGap={1} flexShrink={1} flexGrow={1} minWidth={0}>{second}</k.Box>]}</k.Box>}
     </k.Box>
   )
 }
 
 const gaps = (parts: number[]) => parts.filter(n => n > 0).reduce((a, b) => a + b + 1, -1)
 
-// The label is the one cell that grows and shrinks (on its own full-width line in the two-line layout), so the row ends at the edge of the box it is in even where the host's columns and that box differ; every other cell is fixed.
+// The label is the one cell that grows and shrinks so the row ends at the edge of the box it is in even where the host's columns and that box differ; every other cell is fixed.
 // One decision for the whole list, from the columns the host gives the surface: one line when the label keeps at least MIN_LABEL cells, else two.
 const layout = (k: Surface, c: Columns) => {
   const priority = priorityCells(k, c, false)
   const rest = (parts: number[]) => gaps([3, 2, c.count, ...parts, actionsCells(k)])
   const one = rest([priority, c.env, c.alert, c.chart, c.since, c.trend ? TREND_CELLS : 0, c.delta])
   const wide = k.breakpoint !== 'narrow' && one + 1 + Math.min(c.label, MIN_LABEL) <= k.columns
-  const iconOnly = !wide && k.can.draw && gaps([3, 2, c.count, priorityCells(k, c, false), ACTIONS_CELLS]) > k.columns
+  const iconOnly = !wide && k.can.draw
   return { narrow: !wide, labelWidth: k.columns - one - 1, iconOnly }
 }
 

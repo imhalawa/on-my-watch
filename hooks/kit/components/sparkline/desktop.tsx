@@ -29,7 +29,8 @@ export function desktop(k: Surface, p: SparklineProps) {
   const level = severity(lastValue)
   const dot = inkAt(level)
   const at = `cx="${x(lastAt)}" cy="${y(lastValue)}"`
-  const last = level < 0
+  const inPlot = lastValue >= lo && lastValue <= hi
+  const last = !inPlot ? '' : level < 0
     ? `<circle ${at} r="2" fill="none" stroke="${dot}" stroke-width="${k.tokens.size.stroke}"/>`
     : `<circle ${at} r="1.75" fill="${dot}"/>` + (zones.length > 1 && level === zones.length - 1 ? `<circle ${at} r="2.75" fill="none" stroke="${dot}" stroke-width="1"/>` : '')
   const limit = p.threshold === undefined ? '' : `<line x1="${PAD}" x2="${W - PAD}" y1="${y(p.threshold)}" y2="${y(p.threshold)}" stroke="${ink.muted}" stroke-width="1" stroke-dasharray="3 3"/>`
