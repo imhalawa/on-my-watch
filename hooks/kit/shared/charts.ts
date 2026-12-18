@@ -10,7 +10,8 @@ export const chartPlot = (p: ChartProps): Plot => {
   const last = present[present.length - 1]
   const over = p.limit !== undefined && last !== undefined && last >= p.limit
   const max = p.max ?? Math.max(p.limit !== undefined ? p.limit * 1.5 : 0, ...present, 1)
-  const bars = slots(shown, buckets).map((v): Bar | null => (v === null ? null : { value: v, role: p.limit !== undefined && v >= p.limit ? 'danger' : 'accent' }))
+  const roles = slots(p.roles ? p.roles.slice(-buckets) : [], buckets)
+  const bars = slots(shown, buckets).map((v, i): Bar | null => (v === null ? null : { value: v, role: roles[i] ?? (p.limit !== undefined && v >= p.limit ? 'danger' : 'accent') }))
   const marker = p.marker && { at: buckets - (shown.length - p.marker.at), label: p.marker.label }
   return {
     id: p.id, title: p.title, buckets, bars, max, hline: p.limit, alt: p.alt,
@@ -34,7 +35,7 @@ export const histogramPlot = (p: HistogramProps): Plot => {
   const over = p.percentile && p.limit !== undefined && p.percentile.value > p.limit
   return {
     id: p.id, title: p.title, buckets, max, alt: p.alt, scale: true,
-    bars: counts.map((v, i): Bar => ({ value: v, role: limitAt !== undefined && i >= limitAt ? 'danger' : 'accent' })),
+    bars: counts.map((v, i): Bar => ({ value: v, role: p.roles?.[i] ?? (limitAt !== undefined && i >= limitAt ? 'danger' : 'accent') })),
     readout: p.percentile && `${p.percentile.label} ${p.percentile.value} ${p.unit}`,
     readoutRole: over ? 'danger' : 'muted',
     vline: limitAt === undefined ? undefined : { at: limitAt, role: 'danger', dash: '6 3' },
@@ -54,10 +55,11 @@ export const percentilesPlot = (p: PercentilesProps): Plot => {
   const top = p.series[p.series.length - 1]!
   const last = [...top.values].reverse().find((v): v is number => v !== null)
   const over = p.limit !== undefined && last !== undefined && last >= p.limit
+  const roles = slots(p.roles ? p.roles.slice(-buckets) : [], buckets)
   const max = Math.max(p.limit !== undefined ? p.limit * 1.5 : 0, ...p.series.flatMap(s => s.values.filter((v): v is number => v !== null)), 1)
   return {
     id: p.id, title: p.title, buckets, max, alt: p.alt, hline: p.limit,
-    bars: slots(top.values.slice(-buckets), buckets).map((v): Bar | null => (v === null ? null : { value: v, role: p.limit !== undefined && v >= p.limit ? 'danger' : 'accent' })),
+    bars: slots(top.values.slice(-buckets), buckets).map((v, i): Bar | null => (v === null ? null : { value: v, role: roles[i] ?? (p.limit !== undefined && v >= p.limit ? 'danger' : 'accent') })),
     lines: p.series.map((s, i) => ({ label: s.label, values: s.values.slice(-buckets) as (number | null)[], dash: DASHES[i % DASHES.length] })),
     readout: last === undefined ? undefined : `${top.label} ${last}${p.unit ? ` ${p.unit}` : ''}${over ? `, over ${p.limit}` : ''}`,
     readoutRole: over ? 'danger' : 'muted',

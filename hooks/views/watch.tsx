@@ -129,6 +129,8 @@ export function queryRow(k: Kit, card: string, p: Problem, look: { narrow: boole
   const crossed = atOrOver > 0 && atOrOver < values.length ? values.length - atOrOver : null
   const chart = look.open && values.length > 0 && k.Chart({
     id: `chart:${key}`, title: p.label, values, limit: p.threshold ?? undefined,
+    // Each run coloured by how close it got: normal under 80% of the line, a warning from there, danger at it.
+    roles: p.threshold == null ? undefined : values.map(v => (v == null ? undefined : v >= p.threshold! ? 'danger' : v >= p.threshold! * WARN_AT ? 'warning' : 'accent')),
     marker: crossed == null ? undefined : { at: crossed, label: 'crossed' }, from: `-${values.length} runs`, to: 'now',
     alt: `${p.label} over the last ${plural(values.length, 'run')}${p.threshold == null ? '' : `, limit ${p.threshold}`}`,
   })

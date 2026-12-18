@@ -10,7 +10,7 @@ const DIAL = { width: 24, height: 16, cx: 12, cy: 13, r: 10 }
 function dial(k: Surface, p: GaugeProps) {
   const { ink, color, type } = k.tokens
   const g = gaugeOf(p)
-  const role = g.over ? 'danger' : 'accent'
+  const role = g.role
   const at = (ratio: number, radius: number) => `${(DIAL.cx + radius * Math.cos(Math.PI * (1 - ratio))).toFixed(1)} ${(DIAL.cy - radius * Math.sin(Math.PI * (1 - ratio))).toFixed(1)}`
   const arc = (ratio: number, stroke: string) => `<path d="M${DIAL.cx - DIAL.r} ${DIAL.cy}A${DIAL.r} ${DIAL.r} 0 0 1 ${at(ratio, DIAL.r)}" stroke="${stroke}" stroke-width="1.5" fill="none" stroke-linecap="round"/>`
   const markup = arc(1, ink.borderStrong) + (g.fill > 0 ? arc(g.fill, ink[role]) : '')
@@ -28,7 +28,7 @@ export function desktop(k: Surface, p: GaugeProps) {
   const { ink, color, type } = k.tokens
   const g = gaugeOf(p)
   const width = (p.cols ?? GAUGE_COLS) * 8
-  const role = g.over ? 'danger' : 'accent'
+  const role = g.role
   const fill = Math.round(g.fill * (width - 2))
   const tick = Math.round(g.tick * (width - 2)) + 1
   const markup = `<rect x="0.5" y="0.5" width="${width - 1}" height="${BAR_H - 1}" stroke="${ink.borderStrong}" fill="none"/>`
