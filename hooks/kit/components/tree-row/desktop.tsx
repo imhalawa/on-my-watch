@@ -12,8 +12,8 @@ import { isInline } from './types'
 import type { TreeRowProps } from './types'
 
 const METRICS = {
-  regular: { inset: 4, step: 40, lead: 8, col: 16, afterCol: 0, afterIcon: 0, chipGap: 0, chevronStop: 0, leafStop: 4 },
-  compact: { inset: 0, step: 32, lead: 0, col: 8, afterCol: 4, afterIcon: 6, chipGap: 4, chevronStop: 2, leafStop: 2 },
+  regular: { inset: 4, step: 40, lead: 8, col: 24, afterCol: 0, afterIcon: 0, chipGap: 0, chevronStop: 0, leafStop: 4 },
+  compact: { inset: 0, step: 36, lead: 0, col: 24, afterCol: 0, afterIcon: 6, chipGap: 4, chevronStop: 0, leafStop: 2 },
 }
 type Metrics = (typeof METRICS)['regular']
 const metrics = (p: TreeRowProps): Metrics => (p.compact ? METRICS.compact : METRICS.regular)
@@ -110,11 +110,11 @@ export function desktop(k: Surface, p: TreeRowProps) {
         {lead(k, p)}
         {p.chevron && <k.Box key={`chevron-col:${p.id}`} height={ROW} flexShrink={0} position="relative" alignItems="center" justifyContent="center">
           {space_(k, `chevron-width:${p.id}`, m.col)}
-          <k.Box key={`chevron-press:${p.id}`} position="absolute" top={0} bottom={0} left={0} right={0} alignItems="center" justifyContent={p.compact && p.depth === 0 ? 'flex-start' : 'center'}>
-            <k.Box key={`chevron-slot:${p.id}`} width={(m.col + m.afterCol) / 8} height={ROW} flexShrink={0}>
+          <k.Box key={`chevron-press:${p.id}`} position="absolute" top={0} bottom={0} left={0} right={0} alignItems="center" justifyContent="center">
+            <k.Box key={`chevron-slot:${p.id}`} width={m.col / 8} height={ROW} flexShrink={0}>
             {press(k, `chevron:${p.id}`, { label: p.chevron.open ? `Close ${p.name}` : `Open ${p.name}`, onPress: p.chevron.onToggle },
-              <k.Box key={`chevron-target:${p.id}`} width={(m.col + m.afterCol) / 8} height={ROW} flexShrink={0} flexDirection="row" alignItems="center" justifyContent={p.compact && p.depth === 0 ? 'flex-start' : 'center'}>
-                <k.Box width={m.col / 8} alignItems="center" justifyContent="center">{chevron(k, p.chevron.open, '', p.compact)}</k.Box>
+              <k.Box key={`chevron-target:${p.id}`} width={m.col / 8} height={ROW} flexShrink={0} flexDirection="row" alignItems="center" justifyContent="center">
+                <k.Box width={1} alignItems="center" justifyContent="center">{chevron(k, p.chevron.open, '', p.compact)}</k.Box>
               </k.Box>, { flexShrink: 0 })}
             </k.Box>
           </k.Box>
