@@ -12,8 +12,8 @@ import { isInline } from './types'
 import type { TreeRowProps } from './types'
 
 const METRICS = {
-  regular: { inset: 4, step: 40, lead: 8, col: 24, afterCol: 0, afterIcon: 0, chipGap: 0, chevronStop: 0, leafStop: 4 },
-  compact: { inset: 0, step: 36, lead: 0, col: 24, afterCol: 0, afterIcon: 6, chipGap: 4, chevronStop: 0, leafStop: 2 },
+  regular: { inset: 4, step: 48, lead: 8, col: 24, afterCol: 8, afterIcon: 0, chipGap: 0, chevronStop: 0, leafStop: 4 },
+  compact: { inset: 0, step: 44, lead: 0, col: 24, afterCol: 8, afterIcon: 6, chipGap: 4, chevronStop: 0, leafStop: 2 },
 }
 type Metrics = (typeof METRICS)['regular']
 const metrics = (p: TreeRowProps): Metrics => (p.compact ? METRICS.compact : METRICS.regular)
@@ -119,7 +119,7 @@ export function desktop(k: Surface, p: TreeRowProps) {
             </k.Box>
           </k.Box>
         </k.Box>}
-        {p.leading && p.chevron && p.compact && space_(k, `after-chevron:${p.id}`, m.afterCol)}
+        {p.leading && p.chevron && space_(k, `after-chevron:${p.id}`, m.afterCol)}
         {p.leading && <k.Box key={`leading:${p.id}`} height={ROW} flexShrink={0} alignItems="center">{p.leading}</k.Box>}
       </k.Box>
       {p.compact && space_(k, `after-icon:${p.id}`, m.afterIcon)}
