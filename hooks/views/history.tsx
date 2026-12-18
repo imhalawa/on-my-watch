@@ -57,7 +57,7 @@ export function HistoryView(k: Kit, p: HistoryProps) {
     <Box flexDirection="column">
       <Box flexDirection="row" justifyContent="space-between" alignItems="center" columnGap={1} paddingX={1}>
         <Box flexDirection="row" columnGap={1} alignItems="center" flexShrink={1} minWidth={0}>
-          <Text {...k.tokens.type.caption} bold>History</Text>
+          <Text {...k.tokens.type.label}>History</Text>
           {same > 0 && !stacked && note}
         </Box>
         {back}
@@ -69,7 +69,7 @@ export function HistoryView(k: Kit, p: HistoryProps) {
           {(i === 0 || day(run.checkedAt) !== day(p.runs[i - 1]!.checkedAt)) && (
             <Box key={`day:${run.checkedAt}`} flexDirection="column" backgroundColor={color.panel} marginTop={i === 0 ? 0.5 : 0.5}>
               <Box key={`day-top:${run.id}`} height={0.25} flexShrink={0} />
-              <Box key={`day-pad:${run.id}`} paddingX={1}><Text {...k.tokens.type.caption} bold>{day(run.checkedAt)}</Text></Box>
+              <Box key={`day-pad:${run.id}`} paddingX={1}><Text {...k.tokens.type.label}>{day(run.checkedAt)}</Text></Box>
               <Box key={`day-bottom:${run.id}`} height={0.25} flexShrink={0} />
             </Box>
           )}

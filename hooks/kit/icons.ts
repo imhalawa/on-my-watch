@@ -96,7 +96,8 @@ export const ICONS = {
   "flaky": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"8\" cy=\"8\" r=\"5.5\"/><path d=\"M8 2.5a5.5 5.5 0 0 0 0 11z\" fill=\"currentColor\" stroke=\"none\"/></svg>",
 } as const
 
-export const icon = (source: string, hex: string) => source.replaceAll('currentColor', hex)
+// One thin stroke for every icon, whatever width its drawing came with.
+export const icon = (source: string, hex: string, stroke: number) => source.replaceAll('currentColor', hex).replace(/stroke-width="[0-9.]+"/g, `stroke-width="${stroke}"`)
 
 export type IconName = keyof typeof ICONS
 

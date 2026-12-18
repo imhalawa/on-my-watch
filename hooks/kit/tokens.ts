@@ -27,7 +27,7 @@ export type Tokens = {
   ink: Record<ColorRole, string>
   tone: Record<Tone, { text: ColorRole }>
   space: { gap: Step; inset: Step; insetX: Step; insetY: Step; indent: number; track: number; mark: number }
-  size: { icon: number; control: number; pad: number; gap: number; rule: number; edge: number; divider: number; guide: number; bar: { width: number; height: number; cells: number }; breakpoint: { medium: number; wide: number } }
+  size: { icon: number; control: number; pad: number; gap: number; rule: number; stroke: number; edge: number; divider: number; guide: number; bar: { width: number; height: number; cells: number }; breakpoint: { medium: number; wide: number } }
   type: { body: TextStyle; strong: TextStyle; title: TextStyle; label: TextStyle; caption: TextStyle; meta: TextStyle; code: TextStyle }
 }
 
@@ -60,9 +60,9 @@ export const TOKENS: Tokens = {
     muted: { text: 'muted' },
   },
   space: SPACE.compact,
-  size: { icon: 16, control: 2 / 18, pad: 8, gap: 8, rule: 1, edge: 3, divider: 18, guide: 400, bar: { width: 40, height: 6, cells: 10 }, breakpoint: { medium: 60, wide: 100 } },
+  size: { icon: 16, control: 2 / 18, pad: 8, gap: 8, rule: 1, stroke: 1.25, edge: 3, divider: 18, guide: 400, bar: { width: 40, height: 6, cells: 10 }, breakpoint: { medium: 60, wide: 100 } },
   type: {
-    body: {}, strong: { weight: 'bold' }, title: { weight: 'semibold' }, label: { size: 'caption', weight: 'semibold' },
+    body: {}, strong: { weight: 'medium' }, title: { weight: 'medium' }, label: { size: 'caption', weight: 'medium' },
     caption: { size: 'caption' }, meta: { dimColor: true, tabular: true }, code: { mono: true },
   },
 }

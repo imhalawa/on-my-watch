@@ -157,7 +157,7 @@ export function PrsView(k: Kit, p: PrsProps) {
   // A name with how many it holds.
   const band = (key: string, name: string, count: number) => (
     <Box key={key} flexDirection="row" columnGap={1} alignItems="center">
-      <Text {...k.tokens.type.caption} bold wrap="truncate-end">{name}</Text>
+      <Text {...k.tokens.type.label} wrap="truncate-end">{name}</Text>
       {k.Tag({ id: `${key}:count`, text: String(count), tone: 'muted', emphasis: 'count' })}
     </Box>
   )
@@ -171,7 +171,7 @@ export function PrsView(k: Kit, p: PrsProps) {
           <Box key={`band:${repo}`} flexDirection="column" backgroundColor={color.panel}>
             <Box key={`band-top:${repo}`} height={0.25} flexShrink={0} />
             <Box key={`band-pad:${repo}`} paddingX={1} flexDirection="row" columnGap={1} alignItems="center">
-              <Text {...k.tokens.type.caption} bold wrap="truncate-end">{repo.split('/').pop()}</Text>
+              <Text {...k.tokens.type.label} wrap="truncate-end">{repo.split('/').pop()}</Text>
               {k.Tag({ id: `repo:${repo}:count`, text: String(prGroups.groups.find(([x]) => x === repo)?.[1].length ?? l.length), tone: 'muted', emphasis: 'count' })}
             </Box>
             <Box key={`band-bottom:${repo}`} height={0.25} flexShrink={0} />
@@ -194,7 +194,7 @@ export function PrsView(k: Kit, p: PrsProps) {
         <Box flexDirection="row" flexShrink={1} minWidth={0} flexWrap="wrap" columnGap={1} alignItems="center">
           {r?.prsCheckedAt
             ? [
-              <Text key="count" {...k.tokens.type.caption} bold>{`${prGroups.shown} ${state}`}</Text>,
+              <Text key="count" {...k.tokens.type.label}>{`${prGroups.shown} ${state}`}</Text>,
               <Box key="span" flexShrink={0}>{k.Switcher({ id: 'span', options: SPANS, value: chosen, onChange: p.on.span })}</Box>,
               !narrow && <Text key="when" {...k.tokens.type.caption} dimColor>{refreshed(r.prsCheckedAt)}</Text>,
             ]

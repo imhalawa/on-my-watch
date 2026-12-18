@@ -172,7 +172,7 @@ export function WatchView(k: Kit, p: WatchProps) {
                           .filter(([, n]) => n > 0)
                           .map(([rk, n]) => (
                             <Box key={`count:${rk}`} flexDirection="row" columnGap={1} alignItems="center">
-                              {serviceCount(k, rk, n)}<Text {...k.tokens.type.caption} bold color={k.tokens.color[ROLE_OF[toneOfRank(rk)]]}>{String(n)}</Text>
+                              {serviceCount(k, rk, n)}<Text {...k.tokens.type.label} color={k.tokens.color[ROLE_OF[toneOfRank(rk)]]}>{String(n)}</Text>
                             </Box>
                           ))}
                       </Box>
@@ -216,7 +216,7 @@ export function WatchView(k: Kit, p: WatchProps) {
             {i > 0 && gap(k, `above:${id}`)}
             <Box key={`band:${id}`} flexDirection="column" backgroundColor={color.panel}>
               <Box key={`band-top:${id}`} height={0.25} flexShrink={0} />
-              <Box key={`title-pad:${id}`} paddingX={1}><Text key={`title:${id}`} {...k.tokens.type.caption} bold>{first.name}</Text></Box>
+              <Box key={`title-pad:${id}`} paddingX={1}><Text key={`title:${id}`} {...k.tokens.type.label}>{first.name}</Text></Box>
               <Box key={`band-bottom:${id}`} height={0.25} flexShrink={0} />
             </Box>
             <Box key={`inner:${id}`} flexDirection="column">
