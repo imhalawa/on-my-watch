@@ -1,7 +1,7 @@
 import { Divider } from '../components/divider'
 import { TextLink } from '../components/text-link'
 import { IconButton } from '../components/icon-button'
-import type { MetricRow, MetricRowsProps, MetricTrend } from '../components/metric-rows/types'
+import type { MetricGrid, MetricRow, MetricRowsProps, MetricTrend } from '../components/metric-rows/types'
 import { Icon } from '../primitives/icon'
 import { Shape } from '../primitives/shape'
 import type { Surface } from '../surface'
@@ -11,7 +11,8 @@ import { spacer } from './spacer'
 // Svg draws only on the desktop; the terminal indents with an empty Box in cells.
 const indent = (k: Surface, id: string, px: number) => k.can.draw ? spacer(k, id, px) : <k.Box key={`pad:${id}`} width={px / 8} flexShrink={0} />
 
-const ROW = 24 / 18
+const ROW = 32 / 18
+const TREND_CELLS = 2
 const ACTIONS_CELLS = 7
 const TEXT_ACTIONS_CELLS = 17
 const actionsCells = (k: Surface) => k.can.draw ? ACTIONS_CELLS : TEXT_ACTIONS_CELLS
@@ -30,14 +31,14 @@ const PATH: Record<MetricTrend, string> = {
 const countText = (c: MetricRow['count']) => (typeof c === 'string' ? c : c.text)
 
 // Proportional text is wider than one cell a character for some words ('new' is 25px), so every text column keeps one cell spare.
-const longest = (rows: readonly MetricRow[], of: (r: MetricRow) => string | undefined) => {
+const longest = (rows: readonly MetricRow[], of: (r: MetricRow) => string | undefined, spare = 1) => {
   const n = Math.max(0, ...rows.map(r => of(r)?.length ?? 0))
-  return n > 0 ? n + 1 : 0
+  return n > 0 ? n + spare : 0
 }
 
-// Every row reads the widest value of the whole list, so the columns line up.
-const columns = (rows: readonly MetricRow[]) => ({
-  count: longest(rows, r => countText(r.count)),
+// Every row reads the widest value of the rows it is given, so the columns line up; a count is never cut, and a linked one is bold, so it keeps two spare cells.
+const metricGrid = (rows: readonly MetricRow[]): MetricGrid => ({
+  count: longest(rows, r => countText(r.count), 2),
   label: longest(rows, r => r.label),
   priority: longest(rows, r => r.priority?.text),
   env: longest(rows, r => r.env),
@@ -46,7 +47,7 @@ const columns = (rows: readonly MetricRow[]) => ({
   chart: rows.some(r => r.chart) ? CHART_CELLS : 0,
   trend: rows.some(r => r.trend),
 })
-type Columns = ReturnType<typeof columns>
+type Columns = MetricGrid
 
 const cell = (k: Surface, id: string, width: number, child: any, end = false) =>
   width > 0 && <k.Box key={id} width={width} flexShrink={0} justifyContent={end ? 'flex-end' : 'flex-start'} alignItems="center">{child}</k.Box>
@@ -72,7 +73,7 @@ const text = (k: Surface, s: string | undefined, role?: ColorRole) => s ? <k.Tex
 
 // A linked count opens its address and stays right-aligned in its column.
 const count = (k: Surface, r: MetricRow) => typeof r.count === 'string'
-  ? text(k, r.count)
+  ? <k.Text {...(k.can.draw ? k.tokens.type.caption : {})}>{r.count}</k.Text>
   : TextLink(k, { id: `count:${r.id}`, text: r.count.text, href: r.count.href, onOpen: r.count.onOpen, role: 'info', strong: true })
 
 function line(k: Surface, r: MetricRow, c: Columns, narrow: boolean, labelWidth: number) {
@@ -82,17 +83,13 @@ function line(k: Surface, r: MetricRow, c: Columns, narrow: boolean, labelWidth:
   const priority = cell(k, `priority:${r.id}`, c.priority + (k.can.draw ? 4 : 2), r.priority && (
     <k.Box flexDirection="row" columnGap={1} alignItems="center">
       {Icon(k, { id: `priority:${r.id}`, name: r.priority.icon, role: r.priority.role })}
-      <k.Text {...(k.can.draw ? k.tokens.type.caption : {})} bold color={color[r.priority.role]}>{r.priority.text}</k.Text>
+      <k.Text {...(k.can.draw ? k.tokens.type.caption : {})} color={color.muted}>{r.priority.text}</k.Text>
     </k.Box>
   ))
-  const since = cell(k, `since:${r.id}`, c.since + (c.trend ? 2 : 0), (
-    <k.Box flexDirection="row" columnGap={1} alignItems="center">
-      {text(k, r.since, 'muted')}
-      {r.trend && arrow(k, `trend:${r.id}`, r.trend)}
-    </k.Box>
-  ))
+  const since = cell(k, `since:${r.id}`, c.since, text(k, r.since, 'muted'))
+  const trend = cell(k, `trend:${r.id}`, c.trend ? TREND_CELLS : 0, r.trend && arrow(k, `trend-mark:${r.id}`, r.trend))
   // One chart per row: the mini chart is not drawn while the row shows its own.
-  const chart = c.chart > 0 && <k.Box key={`chart:${r.id}`} width={c.chart} flexShrink={0} alignItems="center">{open ? null : r.chart}</k.Box>
+  const chart = c.chart > 0 && <k.Box key={`chart:${r.id}`} width={c.chart} flexShrink={0} alignItems="center">{open ? null : r.chart ?? text(k, '–', 'muted')}</k.Box>
   const alert = cell(k, `alert:${r.id}`, c.alert, text(k, r.alert))
   const env = cell(k, `env:${r.id}`, c.env, text(k, r.env, 'muted'))
   const head = [
@@ -103,13 +100,13 @@ function line(k: Surface, r: MetricRow, c: Columns, narrow: boolean, labelWidth:
   ]
   const actions = <k.Box key={`actions:${r.id}`} flexGrow={1} flexShrink={0} minWidth={actionsCells(k)} flexDirection="row" justifyContent="flex-end" alignItems="center" columnGap={1}>{r.actions}</k.Box>
   const row = (id: string, kids: any[], wrap = false) => <k.Box key={`${id}:${r.id}`} flexDirection="row" alignItems="center" columnGap={1} minHeight={ROW} flexWrap={wrap ? 'wrap' : 'nowrap'}>{kids}</k.Box>
-  if (!narrow) return row('line', [...head, env, alert, chart, since, actions])
+  if (!narrow) return row('line', [...head, env, alert, chart, since, trend, actions])
   const sub = (id: string, kids: any[]) => <k.Box key={`${id}:${r.id}`} flexDirection="row" alignItems="center" minHeight={ROW}>{[indent(k, `${id}-indent:${r.id}`, 24 + 16 + 8), <k.Box key={`${id}-wrap:${r.id}`} flexDirection="row" flexWrap="wrap" alignItems="center" columnGap={1} flexShrink={1} flexGrow={1} minWidth={0}>{kids}</k.Box>]}</k.Box>
   return (
     <k.Box key={`narrow:${r.id}`} flexDirection="column">
       {row('line', k.can.draw ? [...head, actions] : head)}
       {(c.env > 0 || c.alert > 0) && sub('second', [env, alert])}
-      {(c.chart > 0 || c.since > 0 || !k.can.draw) && sub('third', k.can.draw ? [chart, since] : [chart, since, actions])}
+      {(c.chart > 0 || c.since > 0 || c.trend || !k.can.draw) && sub('third', k.can.draw ? [chart, since, trend] : [chart, since, trend, actions])}
     </k.Box>
   )
 }
@@ -120,14 +117,15 @@ const gaps = (parts: number[]) => parts.filter(n => n > 0).reduce((a, b) => a + 
 const layout = (k: Surface, c: Columns) => {
   const priority = c.priority + (k.can.draw ? 4 : 2)
   const rest = (parts: number[]) => gaps([3, 2, c.count, ...parts, actionsCells(k)])
-  const one = rest([priority, c.env, c.alert, c.chart, c.since + (c.trend ? 2 : 0)])
+  const one = rest([priority, c.env, c.alert, c.chart, c.since, c.trend ? TREND_CELLS : 0])
   const wide = k.breakpoint !== 'narrow' && one + 1 + Math.min(c.label, MIN_LABEL) <= k.columns
   const used = wide ? one : gaps([3, 2, c.count, priority, ...(k.can.draw ? [ACTIONS_CELLS] : [])])
-  return { narrow: !wide, labelWidth: Math.max(MIN_NARROW_LABEL, Math.min(c.label, k.columns - used - 1)) }
+  const free = k.columns - used - 1
+  return { narrow: !wide, labelWidth: wide ? free : Math.max(MIN_NARROW_LABEL, Math.min(c.label, free)) }
 }
 
 export function metricRows(k: Surface, p: MetricRowsProps) {
-  const c = columns(p.rows)
+  const c = metricGrid([...(p.align ?? []), ...p.rows])
   const { narrow, labelWidth } = layout(k, c)
   return (
     <k.Box key={`metric-rows:${p.id}`} flexDirection="column">

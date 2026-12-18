@@ -71,7 +71,7 @@ export function metricRow(k: Kit, card: string, p: Problem, look: { off: boolean
       : charted(p) ? k.Sparkline({
         id: `spark:${key}`, values: fromStart(values), threshold: p.threshold, role: 'success', direction: 'above',
         zones: [{ from: p.threshold * WARN_AT, role: 'warning' }, { from: p.threshold, role: 'danger' }], domain: [0, p.threshold * 1.5],
-        alt: `${p.label} over the last ${plural(values.length, 'run')}`, width: 96, height: 16,
+        alt: `${p.label} over the last ${plural(values.length, 'run')}`, width: 96,
       }) : undefined,
     since: t?.isNew && !look.allNew ? 'new' : since,
     trend: direction ? { direction, alt: (direction === 'up' ? 'up since the last run' : direction === 'down' ? 'down since the last run' : 'the same as the last run') + change } : undefined,
@@ -123,6 +123,16 @@ export function WatchView(k: Kit, p: WatchProps) {
   const headInline = wide || (p.columns ?? k.columns) >= HEADER_COLUMNS
   const sameNote = [same.alert && `Alert line ${same.alert}`, same.since && `over it ${same.since}`, allNew ? 'all new' : ''].filter(Boolean).join('  ')
   cards.sort((a, b) => rank(a[0]!) - rank(b[0]!) || bigger(a[0]!, b[0]!) || a[0]!.name.localeCompare(b[0]!.name))
+  // Every row of the pane is built once, so each list can share one column grid with all the others through `align`.
+  const lists = cards.map(list => ({
+    list, id: `card:${list[0]!.name}`,
+    services: [...new Set(list.map(q => q.service ?? ''))].map(service => ({
+      service,
+      rows: list.filter(q => (q.service ?? '') === service)
+        .map(q => metricRow(k, `card:${list[0]!.name}:${service}`, q, { off: p.quiet.includes(entryKey(q)), open: (p.expanded ?? []).includes(entryKey(q)), same, allNew }, on)),
+    })),
+  }))
+  const everyRow = lists.flatMap(c => c.services.flatMap(s => s.rows))
 
   return (
     <Box flexDirection="column">
@@ -194,29 +204,25 @@ export function WatchView(k: Kit, p: WatchProps) {
       {gap(k, 'cards')}
       {/* Nothing crossed a line: say so in the middle of where the cards would be. */}
       {r.checkedAt && r.status !== 'failed' && cards.length === 0 && k.Notice({ id: 'clear', tone: 'success', title: 'All clear', text: 'No query crossed its alert line' })}
-      {cards.map((list, i) => {
+      {lists.map(({ list, id, services }, i) => {
         const first = list[0]!
-        const id = `card:${first.name}`
         // A card: its name on a band of its own, then a heading per service and a row per query, with space between the rows.
+        // One inset for the band, the headings and the rows, so they share a left and a right edge with the header.
         return (
-          <Box key={id} flexDirection="column">
+          <Box key={id} flexDirection="column" paddingX={1}>
             {i > 0 && gap(k, `above:${id}`)}
             <Box key={`band:${id}`} flexDirection="column" backgroundColor={color.panel}>
               <Box key={`band-top:${id}`} height={0.25} flexShrink={0} />
               <Box key={`title-pad:${id}`} paddingX={1}><Text key={`title:${id}`} {...k.tokens.type.caption} bold>{first.name}</Text></Box>
               <Box key={`band-bottom:${id}`} height={0.25} flexShrink={0} />
             </Box>
-            <Box key={`inner:${id}`} flexDirection="column" paddingX={1}>
+            <Box key={`inner:${id}`} flexDirection="column">
               {/* Every row list sits under its service heading, so every card has the same depth; only a service named like the card is left out, it would repeat it. */}
-              {[...new Set(list.map(q => q.service ?? ''))].map(service => (
+              {services.map(({ service, rows }) => (
                 <Box key={`svc:${id}:${service}`} flexDirection="column">
                   {gap(k, `svc-gap:${id}:${service}`)}
-                  {service && service !== list[0]!.name && <Text key={`svc-name:${id}:${service}`} {...k.tokens.type.caption} dimColor wrap="truncate-end">{service}</Text>}
-                  {k.MetricRows({
-                    id: `rows:${id}:${service}`,
-                    rows: list.filter(q => (q.service ?? '') === service)
-                      .map(q => metricRow(k, `${id}:${service}`, q, { off: p.quiet.includes(entryKey(q)), open: (p.expanded ?? []).includes(entryKey(q)), same, allNew }, on)),
-                  })}
+                  {service && service !== first.name && <Text key={`svc-name:${id}:${service}`} {...k.tokens.type.caption} dimColor wrap="truncate-end">{service}</Text>}
+                  {k.MetricRows({ id: `rows:${id}:${service}`, align: everyRow, rows })}
                 </Box>
               ))}
             </Box>

@@ -20,7 +20,10 @@ export type MetricRow = {
   detail?: any
 }
 
+export type MetricGrid = { count: number; label: number; priority: number; env: number; alert: number; since: number; chart: number; trend: boolean }
+
 export type MetricRowsProps = {
   id: string
   rows: readonly MetricRow[]
+  align?: readonly MetricRow[]
 }
