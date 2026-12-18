@@ -984,7 +984,7 @@ test('every change waits for the one Save changes; Discard drops them', async ($
 })
 test('fields the schema requires carry an asterisk; optional ones do not', async ($, on) => {
   const { ui } = await mounted($, on, RESULT, CONFIG, EDITABLE)
-  expect(await ui.find({ key: 'row:site', text: /Datadog site\s?\*/ })).toBeDefined()
+  expect(await ui.find({ key: 'row:site', text: /Monitoring site\s?\*/ })).toBeDefined()
   expect(await ui.find({ key: 'row:historyDays', text: /History rotation/ })).toBeDefined()
   expect(await ui.find({ key: 'row:historyDays', text: /\*/ })).toBeUndefined()
 })

@@ -197,7 +197,7 @@ async function discard($: any) {
 const list = (v: string) => v.split(',').map(x => x.trim()).filter(Boolean)
 const listJson = (v: string) => (list(v).length ? JSON.stringify(list(v)) : null)
 const SETTINGS = [
-  { path: 'site', section: 'watch', label: 'Datadog site', hint: 'datadoghq.com', of: (d: any) => d.site ?? '', json: (v: string) => JSON.stringify(v) },
+  { path: 'site', section: 'watch', label: 'Monitoring site', hint: 'e.g. datadoghq.com', of: (d: any) => d.site ?? '', json: (v: string) => JSON.stringify(v) },
   { path: 'window', section: 'watch', label: 'Window', hint: '1h', of: (d: any) => d.window ?? '', json: (v: string) => JSON.stringify(v) },
   { path: 'historyDays', section: 'watch', label: 'History rotation', unit: 'days', hint: '30', of: (d: any) => (d.historyDays == null ? '' : String(d.historyDays)), json: (v: string) => v || null },
   { path: 'bots', section: 'prs', label: 'Bots', hint: 'dependabot, renovate', of: (d: any) => (d.bots ?? ['dependabot']).join(', '), json: listJson },
@@ -694,7 +694,7 @@ async function investigate($: any, r: Result, problems: Problem[], surface: stri
   const lines = problems.map(p => problem
     ? fill(problem, { name: p.name, repo: p.repo, env: p.env, priority: p.priority != null ? `P${p.priority}` : '', service: p.service,
       label: p.label, value: p.value, alert: p.alert, source: p.source, query: p.query, link: p.link })
-    : `- ${p.priority != null ? `P${p.priority} ` : ''}${p.service ? `${p.service}: ` : ''}${p.label} is ${p.value}${p.alert ? ` (${p.alert})` : ''}, ${p.source} query \`${p.query}\`. Datadog: ${p.link}`)
+    : `- ${p.priority != null ? `P${p.priority} ` : ''}${p.service ? `${p.service}: ` : ''}${p.label} is ${p.value}${p.alert ? ` (${p.alert})` : ''}, ${p.source} query \`${p.query}\`. Link: ${p.link}`)
   const body = prompt
     ? fill(prompt, { name: first.name, repo: first.repo, env: first.env, window: r.window, checkedAt: r.checkedAt,
       from: r.span?.from, to: r.span?.to, problems: lines.join('\n') })

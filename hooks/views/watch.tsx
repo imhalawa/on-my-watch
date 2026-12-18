@@ -50,11 +50,13 @@ export function metricRow(k: Kit, card: string, p: Problem, look: { off: boolean
   const t = p.trend
   const tone = toneOfRank(p.priority)
   const direction = p.raw == null || t?.previous == null ? null : p.raw > t.previous ? 'up' as const : p.raw < t.previous ? 'down' as const : 'flat' as const
+  // The signed change against the previous run, said in the arrow's alt text; the arrow itself only has a direction.
+  const change = direction && direction !== 'flat' ? ` (${p.raw! > t!.previous! ? '+' : ''}${+(p.raw! - t!.previous!).toFixed(2)})` : ''
   const since = sinceText(p) === look.same?.since ? undefined : sinceText(p) || undefined
   const values = t?.values ?? []
   const bell = p.notify === false
     ? k.Icon({ id: `quiet:${key}`, name: 'bell-off', alt: 'notifications off in the config', glyph: 'quiet', layout: { paddingX: 'xs' } })
-    : k.IconButton({ id: `bell:${entryKey(p)}`, icon: look.off ? 'bell-off' : 'bell', role: look.off ? 'muted' : 'success', alt: look.off ? 'notifications off' : 'notifications on', onPress: () => on.toggle(p) })
+    : k.IconButton({ id: `bell:${entryKey(p)}`, icon: look.off ? 'bell-off' : 'bell', role: look.off ? 'muted' : 'text', alt: look.off ? 'notifications off' : 'notifications on', onPress: () => on.toggle(p) })
   return {
     id: key,
     leading: k.Icon({ id: `type:${key}`, name: p.source === 'logs' ? 'log' : p.source, role: ROLE_OF[tone], alt: p.source, glyph: '' }),
@@ -72,8 +74,8 @@ export function metricRow(k: Kit, card: string, p: Problem, look: { off: boolean
         alt: `${p.label} over the last ${plural(values.length, 'run')}`, width: 96, height: 16,
       }) : undefined,
     since: t?.isNew && !look.allNew ? 'new' : since,
-    trend: direction ? { direction, alt: direction === 'up' ? 'up since the last run' : direction === 'down' ? 'down since the last run' : 'the same as the last run' } : undefined,
-    actions: <k.Box key={`actions:${key}`} flexDirection="row" columnGap={1} alignItems="center">{bell}{k.IconButton({ id: `inv:${entryKey(p)}`, icon: 'investigate', role: 'info', alt: 'Investigate', onPress: () => on.investigate(p) })}</k.Box>,
+    trend: direction ? { direction, alt: (direction === 'up' ? 'up since the last run' : direction === 'down' ? 'down since the last run' : 'the same as the last run') + change } : undefined,
+    actions: <k.Box key={`actions:${key}`} flexDirection="row" columnGap={1} alignItems="center">{bell}{k.IconButton({ id: `inv:${entryKey(p)}`, icon: 'investigate', role: 'text', alt: 'Investigate', onPress: () => on.investigate(p) })}</k.Box>,
     chevron: { open: look.open, onToggle: () => on.expand?.(entryKey(p)) },
     detail: look.open && values.length > 0 ? k.Chart({
       id: `chart:${key}`, title: 'runs', values, limit: p.threshold ?? undefined,
@@ -103,8 +105,10 @@ export function WatchView(k: Kit, p: WatchProps) {
   // One card per name, its services under it, the environment on each row; the most urgent first, a query without
   // priority after all that have one.
   const rank = (q: Problem) => (q.priority == null ? Number.MAX_SAFE_INTEGER : q.priority)
+  // Within a priority the bigger count first: it is the one to open first.
+  const bigger = (a: Problem, b: Problem) => (b.raw ?? 0) - (a.raw ?? 0)
   const cards: Problem[][] = [...r.problems.reduce((all, q) => all.set(q.name, [...(all.get(q.name) ?? []), q]), new Map<string, Problem[]>()).values()]
-    .map(list => [...list].sort((a, b) => rank(a) - rank(b) || a.env.localeCompare(b.env) || a.label.localeCompare(b.label)))
+    .map(list => [...list].sort((a, b) => rank(a) - rank(b) || bigger(a, b) || a.env.localeCompare(b.env) || a.label.localeCompare(b.label)))
   // What every row says is said once, under the header, instead of on each row: a value shared by more than one row.
   const shared = (of: (q: Problem) => string) => {
     const seen = new Map<string, number>()
@@ -117,8 +121,8 @@ export function WatchView(k: Kit, p: WatchProps) {
   const allNew = r.problems.length > 1 && r.problems.every(q => q.trend?.isNew)
   // The filters share the header's line once it has room for the counts, the four dropdowns, the time and the two icons.
   const headInline = wide || (p.columns ?? k.columns) >= HEADER_COLUMNS
-  const sameNote = [same.alert, same.since, allNew ? 'all new' : ''].filter(Boolean).join('  ')
-  cards.sort((a, b) => rank(a[0]!) - rank(b[0]!) || a[0]!.name.localeCompare(b[0]!.name))
+  const sameNote = [same.alert && `Alert line ${same.alert}`, same.since && `over it ${same.since}`, allNew ? 'all new' : ''].filter(Boolean).join('  ')
+  cards.sort((a, b) => rank(a[0]!) - rank(b[0]!) || bigger(a[0]!, b[0]!) || a[0]!.name.localeCompare(b[0]!.name))
 
   return (
     <Box flexDirection="column">
@@ -203,11 +207,11 @@ export function WatchView(k: Kit, p: WatchProps) {
               <Box key={`band-bottom:${id}`} height={0.25} flexShrink={0} />
             </Box>
             <Box key={`inner:${id}`} flexDirection="column" paddingX={1}>
-              {/* A service heading only where the card has several: with one it repeats the card's name. */}
-              {[...new Set(list.map(q => q.service ?? ''))].map((service, _at, services) => (
+              {/* Every row list sits under its service heading, so every card has the same depth; only a service named like the card is left out, it would repeat it. */}
+              {[...new Set(list.map(q => q.service ?? ''))].map(service => (
                 <Box key={`svc:${id}:${service}`} flexDirection="column">
                   {gap(k, `svc-gap:${id}:${service}`)}
-                  {service && services.length > 1 && <Text key={`svc-name:${id}:${service}`} {...k.tokens.type.caption} dimColor wrap="truncate-end">{service}</Text>}
+                  {service && service !== list[0]!.name && <Text key={`svc-name:${id}:${service}`} {...k.tokens.type.caption} dimColor wrap="truncate-end">{service}</Text>}
                   {k.MetricRows({
                     id: `rows:${id}:${service}`,
                     rows: list.filter(q => (q.service ?? '') === service)
