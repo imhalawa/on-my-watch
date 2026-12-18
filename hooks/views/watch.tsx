@@ -74,7 +74,7 @@ export function queryRow(k: Kit, card: string, p: Problem, look: { narrow: boole
   // Up or down against the last run: what an on-call glance needs, not the threshold it crossed.
   // Flat is said too: no arrow would read as no data.
   const moved = p.raw == null || t?.previous == null ? null
-    : p.raw > t.previous ? ['↑', color.text] as const : p.raw < t.previous ? ['↓', color.success] as const : ['→', color.muted] as const
+    : p.raw > t.previous ? ['↑', color.danger] as const : p.raw < t.previous ? ['↓', color.success] as const : ['→', color.warning] as const
   const since = sinceText(p) === look.same?.since ? '' : sinceText(p)
   // The environment first, in a column of its own width, so it lines up down every card.
   const bars = <k.Box key={`level:${key}`} flexShrink={0}>{level(k, `level:${key}`, p.priority, `${nameOf(p)} priority`)}</k.Box>
