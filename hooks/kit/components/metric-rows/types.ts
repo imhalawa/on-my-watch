@@ -14,13 +14,13 @@ export type MetricRow = {
   alert?: string
   chart?: any
   since?: string
-  trend?: { direction: MetricTrend; alt: string }
+  trend?: { direction: MetricTrend; alt: string; delta?: string }
   actions?: any
   chevron?: { open: boolean; onToggle: () => unknown }
   detail?: any
 }
 
-export type MetricGrid = { count: number; label: number; priority: number; env: number; alert: number; since: number; chart: number; trend: boolean }
+export type MetricGrid = { count: number; label: number; priority: number; env: number; alert: number; since: number; chart: number; trend: boolean; delta: number }
 
 export type MetricRowsProps = {
   id: string

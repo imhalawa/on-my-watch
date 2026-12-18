@@ -50,8 +50,8 @@ export function metricRow(k: Kit, card: string, p: Problem, look: { off: boolean
   const t = p.trend
   const tone = toneOfRank(p.priority)
   const direction = p.raw == null || t?.previous == null ? null : p.raw > t.previous ? 'up' as const : p.raw < t.previous ? 'down' as const : 'flat' as const
-  // The signed change against the previous run, said in the arrow's alt text; the arrow itself only has a direction.
-  const change = direction && direction !== 'flat' ? ` (${p.raw! > t!.previous! ? '+' : ''}${+(p.raw! - t!.previous!).toFixed(2)})` : ''
+  // The signed change against the previous run: shown next to the arrow and said in its alt text.
+  const delta = direction && direction !== 'flat' ? `${p.raw! > t!.previous! ? '+' : ''}${+(p.raw! - t!.previous!).toFixed(2)}` : undefined
   const since = sinceText(p) === look.same?.since ? undefined : sinceText(p) || undefined
   const values = t?.values ?? []
   const bell = p.notify === false
@@ -74,7 +74,7 @@ export function metricRow(k: Kit, card: string, p: Problem, look: { off: boolean
         alt: `${p.label} over the last ${plural(values.length, 'run')}`, width: 96,
       }) : undefined,
     since: t?.isNew && !look.allNew ? 'new' : since,
-    trend: direction ? { direction, alt: (direction === 'up' ? 'up since the last run' : direction === 'down' ? 'down since the last run' : 'the same as the last run') + change } : undefined,
+    trend: direction ? { direction, alt: (direction === 'up' ? 'up since the last run' : direction === 'down' ? 'down since the last run' : 'the same as the last run') + (delta ? ` (${delta})` : ''), delta } : undefined,
     actions: <k.Box key={`actions:${key}`} flexDirection="row" columnGap={1} alignItems="center">{bell}{k.IconButton({ id: `inv:${entryKey(p)}`, icon: 'investigate', role: 'text', alt: 'Investigate', onPress: () => on.investigate(p) })}</k.Box>,
     chevron: { open: look.open, onToggle: () => on.expand?.(entryKey(p)) },
     detail: look.open && values.length > 0 ? k.Chart({

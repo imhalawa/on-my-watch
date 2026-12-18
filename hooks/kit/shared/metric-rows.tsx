@@ -46,6 +46,7 @@ const metricGrid = (rows: readonly MetricRow[]): MetricGrid => ({
   since: longest(rows, r => r.since),
   chart: rows.some(r => r.chart) ? CHART_CELLS : 0,
   trend: rows.some(r => r.trend),
+  delta: longest(rows, r => r.trend?.delta),
 })
 type Columns = MetricGrid
 
@@ -87,6 +88,7 @@ function line(k: Surface, r: MetricRow, c: Columns, narrow: boolean, labelWidth:
     </k.Box>
   ))
   const since = cell(k, `since:${r.id}`, c.since, text(k, r.since, 'muted'))
+  const delta = cell(k, `delta:${r.id}`, c.delta, text(k, r.trend?.delta, r.trend ? ROLE[r.trend.direction] : undefined))
   const trend = cell(k, `trend:${r.id}`, c.trend ? TREND_CELLS : 0, r.trend && arrow(k, `trend-mark:${r.id}`, r.trend))
   // One chart per row: the mini chart is not drawn while the row shows its own.
   const chart = c.chart > 0 && <k.Box key={`chart:${r.id}`} width={c.chart} flexShrink={0} alignItems="center">{open ? null : r.chart ?? text(k, '–', 'muted')}</k.Box>
@@ -100,13 +102,13 @@ function line(k: Surface, r: MetricRow, c: Columns, narrow: boolean, labelWidth:
   ]
   const actions = <k.Box key={`actions:${r.id}`} flexGrow={1} flexShrink={0} minWidth={actionsCells(k)} flexDirection="row" justifyContent="flex-end" alignItems="center" columnGap={1}>{r.actions}</k.Box>
   const row = (id: string, kids: any[], wrap = false) => <k.Box key={`${id}:${r.id}`} flexDirection="row" alignItems="center" columnGap={1} minHeight={ROW} flexWrap={wrap ? 'wrap' : 'nowrap'}>{kids}</k.Box>
-  if (!narrow) return row('line', [...head, env, alert, chart, since, trend, actions])
+  if (!narrow) return row('line', [...head, env, alert, chart, since, trend, delta, actions])
   const sub = (id: string, kids: any[]) => <k.Box key={`${id}:${r.id}`} flexDirection="row" alignItems="center" minHeight={ROW}>{[indent(k, `${id}-indent:${r.id}`, 24 + 16 + 8), <k.Box key={`${id}-wrap:${r.id}`} flexDirection="row" flexWrap="wrap" alignItems="center" columnGap={1} flexShrink={1} flexGrow={1} minWidth={0}>{kids}</k.Box>]}</k.Box>
   return (
     <k.Box key={`narrow:${r.id}`} flexDirection="column">
       {row('line', k.can.draw ? [...head, actions] : head)}
       {(c.env > 0 || c.alert > 0) && sub('second', [env, alert])}
-      {(c.chart > 0 || c.since > 0 || c.trend || !k.can.draw) && sub('third', k.can.draw ? [chart, since, trend] : [chart, since, trend, actions])}
+      {(c.chart > 0 || c.since > 0 || c.trend || c.delta > 0 || !k.can.draw) && sub('third', k.can.draw ? [chart, since, trend, delta] : [chart, since, trend, delta, actions])}
     </k.Box>
   )
 }
@@ -117,7 +119,7 @@ const gaps = (parts: number[]) => parts.filter(n => n > 0).reduce((a, b) => a + 
 const layout = (k: Surface, c: Columns) => {
   const priority = c.priority + (k.can.draw ? 4 : 2)
   const rest = (parts: number[]) => gaps([3, 2, c.count, ...parts, actionsCells(k)])
-  const one = rest([priority, c.env, c.alert, c.chart, c.since, c.trend ? TREND_CELLS : 0])
+  const one = rest([priority, c.env, c.alert, c.chart, c.since, c.trend ? TREND_CELLS : 0, c.delta])
   const wide = k.breakpoint !== 'narrow' && one + 1 + Math.min(c.label, MIN_LABEL) <= k.columns
   const used = wide ? one : gaps([3, 2, c.count, priority, ...(k.can.draw ? [ACTIONS_CELLS] : [])])
   const free = k.columns - used - 1
