@@ -2,7 +2,7 @@
 // plain data, so the pane and Veneer's Storybook draw the same thing.
 import type { Kit } from '../kit'
 import type { Part, Problem, Result } from '../../types'
-import { RANKS, ROLE_OF, charted, entryKey, fromStart, nameOf, priorityIcon, plural, refreshed, sinceText, spanText, time, toneOfRank, when } from './format'
+import { RANKS, ROLE_OF, charted, entryKey, fromStart, nameOf, priorityIcon, plural, refreshed, sinceText, spanText, time, toneOfRank } from './format'
 import { type Opt, pausedNote, refreshLine, serviceCount } from './shared'
 
 export type WatchProps = {
@@ -49,7 +49,7 @@ export function metricRow(k: Kit, card: string, p: Problem, look: { off: boolean
   const key = `${card}:${p.label}@${p.env}`
   const t = p.trend
   const tone = toneOfRank(p.priority)
-  const direction = p.raw == null || t?.previous == null ? null : p.raw > t.previous ? 'up' : p.raw < t.previous ? 'down' : 'flat'
+  const direction = p.raw == null || t?.previous == null ? null : p.raw > t.previous ? 'up' as const : p.raw < t.previous ? 'down' as const : 'flat' as const
   const since = sinceText(p) === look.same?.since ? undefined : sinceText(p) || undefined
   const values = t?.values ?? []
   const bell = p.notify === false
@@ -210,7 +210,6 @@ export function WatchView(k: Kit, p: WatchProps) {
                   {service && services.length > 1 && <Text key={`svc-name:${id}:${service}`} {...k.tokens.type.caption} dimColor wrap="truncate-end">{service}</Text>}
                   {k.MetricRows({
                     id: `rows:${id}:${service}`,
-                    columns: p.columns,
                     rows: list.filter(q => (q.service ?? '') === service)
                       .map(q => metricRow(k, `${id}:${service}`, q, { off: p.quiet.includes(entryKey(q)), open: (p.expanded ?? []).includes(entryKey(q)), same, allNew }, on)),
                   })}
