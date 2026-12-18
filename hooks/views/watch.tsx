@@ -43,7 +43,9 @@ const ENV_CELLS = 18
 const NAME_CELLS = 28
 // Medium has room for one line too, with a shorter name column.
 const MEDIUM_NAME_CELLS = 20
-const INLINE_COLUMNS = 72
+// Cells a one-line row spends on its card's padding and on the two buttons at its end.
+const INLINE_PAD = 4
+const BUTTON_CELLS = 8
 const ALERT_CELLS = 6
 // An environment such as `Legacy production` is about 16 characters: a medium row keeps room for it.
 const MEDIUM_ENV_CELLS = 12
@@ -158,7 +160,6 @@ export function WatchView(k: Kit, p: WatchProps) {
   const tight = narrow && (p.columns ?? k.columns) < TIGHT_COLUMNS
   // Wide rows also say since when and what they read; below that the label keeps the room.
   const wide = k.breakpoint === 'wide'
-  const inline = wide || (!narrow && (p.columns ?? k.columns) >= INLINE_COLUMNS)
   // The host draws the control, its menu and where it opens.
   const picker = (id: string, _letter: string, options: Opt[], value: string) => (
     <Box key={`dropdown:${id}`} flexShrink={0}>{k.Dropdown({ id, value, options, onPick: (v: string) => on.pick(id, v) })}</Box>
@@ -193,6 +194,11 @@ export function WatchView(k: Kit, p: WatchProps) {
     name: Math.min(wide ? NAME_CELLS : MEDIUM_NAME_CELLS, Math.max(12, longest(q => q.label) + 1 + REF_CELLS)),
     env: Math.min(slots.trend || slots.since ? (wide ? ENV_CELLS : MEDIUM_ENV_CELLS) : 22, Math.max(8, longest(q => q.env) + 1)),
   }
+  // One line per row as soon as what this run's rows show fits it: the padding, the type icon, the name, the priority, the environment,
+  // the mark, the alert with its arrow, since, and the two buttons. Otherwise the detail goes under the name.
+  const need = INLINE_PAD + 2 + fit.name + 3 + fit.env + (slots.trend ? MARK_CELLS + 1 : 0) + (slots.alert ? ALERT_CELLS + 3 : 0)
+    + (slots.since ? MEDIUM_SINCE_CELLS + 1 : 0) + BUTTON_CELLS
+  const inline = wide || (!narrow && (p.columns ?? k.columns) >= need)
   const sameNote = [same.alert, same.since, allNew ? 'all new' : ''].filter(Boolean).join('  ')
   cards.sort((a, b) => rank(a[0]!) - rank(b[0]!) || a[0]!.name.localeCompare(b[0]!.name))
 
