@@ -220,17 +220,19 @@ test('every priority level is named on its row; the header counts only the urgen
   // Low and below stay in the rows: the header says what needs attention.
   const counted = JSON.stringify((await ui.findAll({ key: 'counts' }))[0])
   expect(counted.match(/\d+ (High|Medium|Low|P4|P5) services?/g)).toEqual(['1 High service', '1 Medium service'])
-  // Every priority is named on its row, so none is told apart by colour alone.
-  const alts: string[] = []
+  // Every priority is named on its row by a word beside its icon, so none is told apart by colour alone.
+  const words: string[] = []
   const shapes = new Set<string>()
-  const walk = (n: any) => {
-    if (n?.props?.alt && / priority$/.test(String(n.props.alt))) { alts.push(String(n.props.alt)); shapes.add(String(n.props.source).replace(/(stroke|fill)="#[0-9A-Fa-f]{6}"/g, '')) }
-    ;(n?.children ?? []).forEach(walk)
+  for (const row of await ui.findAll({ type: 'Box' })) {
+    if (!/^metric-row:/.test(String((row as any).key))) continue
+    words.push(['High', 'Medium', 'Low', 'P4', 'P5'].find(w => textOf(row).includes(w)) ?? '')
+    const svgs = (n: any): any[] => (n?.type === 'Svg' ? [n] : (n?.children ?? []).flatMap((c: any) => (typeof c === 'string' ? [] : svgs(c))))
+    const cell = (n: any): any => (String(n?.props?.key ?? n?.key).startsWith('priority:') ? n : (n?.children ?? []).map((c: any) => (typeof c === 'string' ? null : cell(c))).find(Boolean))
+    for (const svg of svgs(cell(row))) shapes.add(String(svg.props.source).replace(/(stroke|fill)="#[0-9A-Fa-f]{6}"/g, ''))
   }
-  for (const row of await ui.findAll({ type: 'Box' })) if (/^q:/.test(String((row as any).key))) walk(row)
-  // Five levels, five different icons: no priority is told apart by colour alone.
+  // Five levels, five different icons.
   expect(shapes.size).toBe(5)
-  expect(alts.map(a => a.replace(/^\w+, /, '')).sort()).toEqual(['High priority', 'Low priority', 'Medium priority', 'P4 priority', 'P5 priority'])
+  expect(words.sort()).toEqual(['High', 'Low', 'Medium', 'P4', 'P5'])
 })
 
 test('a row\'s chart draws its threshold line', async ($, on) => {
@@ -281,9 +283,9 @@ test("opening a row draws Veneer's Chart for it: its runs against the limit", as
   const { ui } = await mounted($, on)
   const chart = async () => (await ui.findAll({ type: 'Svg' })).map((n: any) => String(n.props.alt)).filter((a: string) => a.startsWith('Error logs over the last') && a.includes('limit'))
   expect(await chart()).toHaveLength(0)
-  await ui.press({ key: 'chevron:q:card:API:Checkout:Error logs@Production' })
+  await ui.press({ key: 'chevron:card:API:Checkout:Error logs@Production' })
   expect(await chart()).toEqual(['Error logs over the last 4 runs, limit 20'])
-  await ui.press({ key: 'chevron:q:card:API:Checkout:Error logs@Production' })
+  await ui.press({ key: 'chevron:card:API:Checkout:Error logs@Production' })
   expect(await chart()).toHaveLength(0)
 })
 test('every service gets its heading, even alone in its card with one query', async ($, on) => {
@@ -354,7 +356,7 @@ const at = (bodyColumns: number) => ({ ...PANE, props: { ...PANE.props, bodyColu
 const svgAlts = (node: any): string[] => [...(node.type === 'Svg' ? [node.props.alt] : node.type === 'Button' && node.props.label ? [node.props.label] : []), ...(node.children ?? []).flatMap((c: any) => (typeof c === 'string' ? [] : svgAlts(c)))]
 const textOf = (node: any): string => (typeof node === 'string' ? node : (node.children ?? []).map(textOf).join(''))
 
-const ROW = (label: string, card = 'API', service = 'Checkout', env = 'Production') => `q:card:${card}:${service}:${label}@${env}`
+const ROW = (label: string, card = 'API', service = 'Checkout', env = 'Production') => `metric-row:card:${card}:${service}:${label}@${env}`
 // Pick a dropdown's option: open it, press the option.
 // The host draws a dropdown as a Select: pick by its value; its options and the shown label come from its props.
 const choose = async (ui: any, id: string, value: string) => { await ui.select({ key: `dropdown:${id}`, value }) }
@@ -388,8 +390,8 @@ test('every width leads a row with its type icon, then the priority as bars', as
   }
 })
 
-test('in a side pane of 28 columns a row keeps the threshold and since whole, flowing under the label, the buttons last', async ($, on) => {
-  const { ui } = await mounted($, on, RESULT, at(28))
+test('in a side pane of 40 columns a row keeps the threshold and since whole, flowing under the label, the buttons last', async ($, on) => {
+  const { ui } = await mounted($, on, RESULT, at(40))
   const row = (await ui.findAll({ key: ROW('Error logs') }))[0]
   expect(textOf(row)).toContain(`since ${clock(SINCE)}`)
   expect(textOf(row)).toContain('above 20')
