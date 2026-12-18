@@ -77,7 +77,7 @@ export function metricRow(k: Kit, card: string, p: Problem, look: { off: boolean
         alt: `${p.label} over the last ${plural(values.length, 'run')}`, width: 96,
       }) : undefined,
     since: t?.isNew && !look.allNew ? 'new' : since,
-    trend: direction ? { direction, alt: (direction === 'up' ? 'up since the last run' : direction === 'down' ? 'down since the last run' : 'the same as the last run') + (delta ? ` (${delta})` : ''), delta } : undefined,
+    trend: direction ? { direction, alt: (direction === 'up' ? 'up since the last run' : direction === 'down' ? 'down since the last run' : 'the same as the last run') + (delta ? ` (${delta})` : ''), delta, role: lineRole } : undefined,
     actions: <k.Box key={`actions:${key}`} flexDirection="row" columnGap={1} alignItems="center">{bell}{k.IconButton({ id: `inv:${entryKey(p)}`, icon: 'investigate', role: 'text', alt: 'Investigate', onPress: () => on.investigate(p) })}</k.Box>,
     chevron: { open: look.open, onToggle: () => on.expand?.(entryKey(p)) },
     detail: look.open && values.length > 0 ? k.Chart({

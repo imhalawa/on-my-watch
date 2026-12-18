@@ -54,7 +54,7 @@ const cell = (k: Surface, id: string, width: number, child: any, end = false) =>
   width > 0 && <k.Box key={id} width={width} flexShrink={0} justifyContent={end ? 'flex-end' : 'flex-start'} alignItems="center">{child}</k.Box>
 
 function arrow(k: Surface, id: string, t: NonNullable<MetricRow['trend']>) {
-  const role = ROLE[t.direction]
+  const role = t.role ?? ROLE[t.direction]
   return k.can.draw
     ? Shape(k, { id, width: 16, height: 16, alt: t.alt, markup: `<path d="${PATH[t.direction]}" stroke="${k.tokens.ink[role]}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>` })
     : <k.Text key={id} color={k.tokens.color[role]}>{GLYPH[t.direction]}</k.Text>
@@ -77,18 +77,21 @@ const count = (k: Surface, r: MetricRow) => typeof r.count === 'string'
   ? <k.Text {...(k.can.draw ? k.tokens.type.caption : {})}>{r.count}</k.Text>
   : TextLink(k, { id: `count:${r.id}`, text: r.count.text, href: r.count.href, onOpen: r.count.onOpen, role: 'info', strong: true })
 
+// On a narrow drawing surface the priority is its icon alone, so the label keeps room: the icon's shape and its alt name the level.
+const priorityCells = (k: Surface, c: Columns, narrow: boolean) => narrow && k.can.draw ? 3 : c.priority + (k.can.draw ? 4 : 2)
+
 function line(k: Surface, r: MetricRow, c: Columns, narrow: boolean, labelWidth: number) {
   const { color } = k.tokens
   const open = !!r.chevron?.open
   const lead = <k.Box key={`lead:${r.id}`} width={2} flexShrink={0} alignItems="center" justifyContent="center">{r.leading}</k.Box>
-  const priority = cell(k, `priority:${r.id}`, c.priority + (k.can.draw ? 4 : 2), r.priority && (
+  const priority = cell(k, `priority:${r.id}`, priorityCells(k, c, narrow), r.priority && (
     <k.Box flexDirection="row" columnGap={1} alignItems="center">
-      {Icon(k, { id: `priority:${r.id}`, name: r.priority.icon, role: r.priority.role })}
-      <k.Text {...(k.can.draw ? k.tokens.type.caption : {})} color={color.muted}>{r.priority.text}</k.Text>
+      {Icon(k, { id: `priority:${r.id}`, name: r.priority.icon, role: r.priority.role, alt: r.priority.text })}
+      {!(narrow && k.can.draw) && <k.Text {...(k.can.draw ? k.tokens.type.caption : {})} color={color.muted}>{r.priority.text}</k.Text>}
     </k.Box>
   ))
   const since = cell(k, `since:${r.id}`, c.since, text(k, r.since, 'muted'))
-  const delta = cell(k, `delta:${r.id}`, c.delta, text(k, r.trend?.delta, r.trend ? ROLE[r.trend.direction] : undefined))
+  const delta = cell(k, `delta:${r.id}`, c.delta, text(k, r.trend?.delta, r.trend ? r.trend.role ?? ROLE[r.trend.direction] : undefined))
   const trend = cell(k, `trend:${r.id}`, c.trend ? TREND_CELLS : 0, r.trend && arrow(k, `trend-mark:${r.id}`, r.trend))
   // One chart per row: the mini chart is not drawn while the row shows its own.
   const chart = c.chart > 0 && <k.Box key={`chart:${r.id}`} width={c.chart} flexShrink={0} alignItems="center">{open ? null : r.chart ?? text(k, '–', 'muted')}</k.Box>
@@ -118,11 +121,11 @@ const gaps = (parts: number[]) => parts.filter(n => n > 0).reduce((a, b) => a + 
 // The label is the one cell that grows and shrinks, so the row ends at the edge of the box it is in even where the host's columns and that box differ; every other cell is fixed.
 // One decision for the whole list, from the columns the host gives the surface: one line when the label keeps at least MIN_LABEL cells, else two.
 const layout = (k: Surface, c: Columns) => {
-  const priority = c.priority + (k.can.draw ? 4 : 2)
+  const priority = priorityCells(k, c, false)
   const rest = (parts: number[]) => gaps([3, 2, c.count, ...parts, actionsCells(k)])
   const one = rest([priority, c.env, c.alert, c.chart, c.since, c.trend ? TREND_CELLS : 0, c.delta])
   const wide = k.breakpoint !== 'narrow' && one + 1 + Math.min(c.label, MIN_LABEL) <= k.columns
-  const used = wide ? one : gaps([3, 2, c.count, priority, ...(k.can.draw ? [ACTIONS_CELLS] : [])])
+  const used = wide ? one : gaps([3, 2, c.count, priorityCells(k, c, true), ...(k.can.draw ? [ACTIONS_CELLS] : [])])
   const free = k.columns - used - 1
   return { narrow: !wide, labelWidth: wide ? free : Math.max(MIN_NARROW_LABEL, Math.min(c.label, free)) }
 }

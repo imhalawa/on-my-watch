@@ -14,7 +14,7 @@ export type MetricRow = {
   alert?: string
   chart?: any
   since?: string
-  trend?: { direction: MetricTrend; alt: string; delta?: string }
+  trend?: { direction: MetricTrend; alt: string; delta?: string; role?: ColorRole }
   actions?: any
   chevron?: { open: boolean; onToggle: () => unknown }
   detail?: any
