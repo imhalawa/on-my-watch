@@ -97,10 +97,10 @@ function line(k: Surface, r: MetricRow, c: Columns, narrow: boolean, labelWidth:
   const head = [
     chevron(k, r), lead,
     cell(k, `count:${r.id}`, c.count, count(k, r), true),
-    cell(k, `label:${r.id}`, labelWidth, text(k, r.label)),
+    <k.Box key={`label:${r.id}`} width={labelWidth} flexGrow={1} flexShrink={1} minWidth={0} alignItems="center">{text(k, r.label)}</k.Box>,
     priority,
   ]
-  const actions = <k.Box key={`actions:${r.id}`} flexGrow={1} flexShrink={0} minWidth={actionsCells(k)} flexDirection="row" justifyContent="flex-end" alignItems="center" columnGap={1}>{r.actions}</k.Box>
+  const actions = <k.Box key={`actions:${r.id}`} width={actionsCells(k)} flexShrink={0} flexDirection="row" justifyContent="flex-end" alignItems="center" columnGap={1}>{r.actions}</k.Box>
   const row = (id: string, kids: any[], wrap = false) => <k.Box key={`${id}:${r.id}`} flexDirection="row" alignItems="center" columnGap={1} minHeight={ROW} flexWrap={wrap ? 'wrap' : 'nowrap'}>{kids}</k.Box>
   if (!narrow) return row('line', [...head, env, alert, chart, since, trend, delta, actions])
   const sub = (id: string, kids: any[]) => <k.Box key={`${id}:${r.id}`} flexDirection="row" alignItems="center" minHeight={ROW}>{[indent(k, `${id}-indent:${r.id}`, 24 + 16 + 8), <k.Box key={`${id}-wrap:${r.id}`} flexDirection="row" flexWrap="wrap" alignItems="center" columnGap={1} flexShrink={1} flexGrow={1} minWidth={0}>{kids}</k.Box>]}</k.Box>
@@ -115,6 +115,7 @@ function line(k: Surface, r: MetricRow, c: Columns, narrow: boolean, labelWidth:
 
 const gaps = (parts: number[]) => parts.filter(n => n > 0).reduce((a, b) => a + b + 1, -1)
 
+// The label is the one cell that grows and shrinks, so the row ends at the edge of the box it is in even where the host's columns and that box differ; every other cell is fixed.
 // One decision for the whole list, from the columns the host gives the surface: one line when the label keeps at least MIN_LABEL cells, else two.
 const layout = (k: Surface, c: Columns) => {
   const priority = c.priority + (k.can.draw ? 4 : 2)
