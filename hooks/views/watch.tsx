@@ -84,7 +84,7 @@ export function queryRow(k: Kit, card: string, p: Problem, look: { narrow: boole
   const bars = <k.Box key={`level:${key}`} flexShrink={0}>{level(k, `level:${key}`, p.priority, `${nameOf(p)} priority`)}</k.Box>
   const envCell = <k.Box key={`env:${key}`} width={flowing ? undefined : look.fit?.env ?? (look.wide ? ENV_CELLS : MEDIUM_ENV_CELLS)} flexShrink={flowing ? 1 : 0} minWidth={0}><k.Text {...k.tokens.type.caption} dimColor wrap="truncate-end">{p.env}</k.Text></k.Box>
   // The mark Veneer offers for the kind of query: a gauge for a current value, the zoned sparkline for a series of counts.
-  const mark = p.threshold == null ? null : p.source === 'metrics' && p.raw != null
+  const mark = p.threshold == null || look.open ? null : p.source === 'metrics' && p.raw != null
     ? k.Gauge({ id: `gauge:${key}`, value: p.raw, limit: p.threshold, alt: `${p.label} is ${p.raw}, limit ${p.threshold}` })
     : charted(p) && k.Sparkline({
       id: `spark:${key}`, values: fromStart(t!.values), threshold: p.threshold, role: 'success', direction: 'above',
@@ -130,7 +130,7 @@ export function queryRow(k: Kit, card: string, p: Problem, look: { narrow: boole
   const atOrOver = p.threshold == null ? 0 : values.length - 1 - values.map(v => v != null && v >= p.threshold!).lastIndexOf(false)
   const crossed = atOrOver > 0 && atOrOver < values.length ? values.length - atOrOver : null
   const chart = look.open && values.length > 0 && k.Chart({
-    id: `chart:${key}`, title: p.label, values, limit: p.threshold ?? undefined,
+    id: `chart:${key}`, title: 'runs', values, limit: p.threshold ?? undefined,
     // Each run coloured by how close it got: normal under 80% of the line, a warning from there, danger at it.
     roles: p.threshold == null ? undefined : values.map(v => (v == null ? undefined : v >= p.threshold! ? 'danger' : v >= p.threshold! * WARN_AT ? 'warning' : 'accent')),
     marker: crossed == null ? undefined : { at: crossed, label: 'crossed' }, from: `-${values.length} runs`, to: 'now',
