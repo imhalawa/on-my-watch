@@ -401,7 +401,8 @@ test('medium, a row keeps since under the label', async ($, on) => {
   const row = (await ui.findAll({ key: ROW('Error logs') }))[0]
   expect(textOf(row)).toContain('since')
   expect(svgAlts(row)).toContain('logs')
-  expect(svgAlts(row).some(a => / priority$/.test(a))).toBe(true)
+  // Two lines, the priority is its icon alone on the first line, named by its text.
+  expect(svgAlts(row)).toContain('High')
 })
 test('the window is chosen in the header; three filters stay below, named short when narrow', async ($, on) => {
   const { ui: wide } = await mounted($, on, { ...RESULT, window: '15m' }, at(120), { window: '1h' })
